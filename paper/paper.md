@@ -76,7 +76,7 @@ In December 2026, `2D-Permeability-Simulator` was piloted during a graduate lect
 
 # Acknowledgements
 
-This work was supported by the Czech Science Foundation (GAČR, grant no. 24-11986S), the Ministry of Education, Youth and Sports of the Czech Republic through the ELIXIR-CZ research infrastructure (project no. LM2023055), Palacky University Olomouc Project IGA_PrF_2026_002, the Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, and in part by Google through complimentary access to [Google Antigravity](https://antigravity.google/) Ultra to accelerate scientific and educational software workflows.
+This work was supported by the Czech Science Foundation (GAČR, grant no. 24-11986S), the Ministry of Education, Youth and Sports of the Czech Republic through the ELIXIR-CZ research infrastructure (project no. LM2023055), Palacký University Olomouc Project IGA_PrF_2026_002, the Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, and in part by Google through complimentary access to [Google Antigravity](https://antigravity.google/) Ultra to accelerate scientific and educational software workflows.
 
 **AI usage disclosure:** Generative AI coding assistants in Google Antigravity Ultra assisted with software engineering, user interface refactoring, localization, documentation drafts, and unit test scaffolding. Code, physical formulations, and educational materials were independently cross-checked with Claude Opus 5.0, and all mathematical equations, conservation invariants, instructional materials, and software behavior were reviewed and verified by the authors via automated regression tests (`tests/physics.test.js`) and manual inspection.
 
