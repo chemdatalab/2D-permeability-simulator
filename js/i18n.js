@@ -103,6 +103,8 @@ export const TRANSLATIONS = {
     chart_acc_sub_flux: 'Net permeation rate dC_rec / dt into receiver chamber',
     chart_btn_mode_conc: 'Show: Flux J(t)',
     chart_btn_mode_flux: 'Show: C_rec(t)',
+    chart_btn_analytical: 'Analytical Ref',
+    chart_analytical_legend: 'Analytical',
     chart_donor_lbl: 'DONOR',
     chart_membrane_lbl: 'MEMBRANE',
     chart_receiver_lbl: 'RECEIVER',
@@ -124,7 +126,7 @@ export const TRANSLATIONS = {
     m_csat: 'Solubility Limit (C_sat)',
     m_precip: 'Precipitated Fraction',
     m_lag: 'Bilayer Lag Time (τ_lag)',
-    metrics_timescale_note: 'Note: τ_lag is the microscopic bilayer transit time (d² / 6D_mem); 2D chamber time t represents macroscopic reservoir equilibration.',
+    metrics_timescale_note: 'Unified physical bilayer timescale: τ_lag = d² / (6 D_mem) directly matches the breakthrough onset on the C_rec(t) chart.',
 
     // Sidebar Controls
     sidebar_title: 'Simulation Parameters',
@@ -316,6 +318,8 @@ export const TRANSLATIONS = {
     chart_acc_sub_flux: 'Rychlost průniku dC_rec / dt do receptorové komory',
     chart_btn_mode_conc: 'Zobrazit: Tok J(t)',
     chart_btn_mode_flux: 'Zobrazit: C_rec(t)',
+    chart_btn_analytical: 'Analytika',
+    chart_analytical_legend: 'Analytika',
     chart_donor_lbl: 'DONOR',
     chart_membrane_lbl: 'MEMBRÁNA',
     chart_receiver_lbl: 'RECEPTOR',
@@ -337,7 +341,7 @@ export const TRANSLATIONS = {
     m_csat: 'Mez rozpustnosti (C_sat)',
     m_precip: 'Podíl sraženiny',
     m_lag: 'Lag time dvojvrstvy (τ_lag)',
-    metrics_timescale_note: 'Pozn.: τ_lag je mikroskopický průchod 4 nm dvojvrstvou (d² / 6D_mem); čas t v 2D grafu odpovídá makroskopickému ustálení komor.',
+    metrics_timescale_note: 'Jednotná fyzikální časová škála dvojvrstvy: τ_lag = d² / (6 D_mem) přímo odpovídá průlomu křivky v grafu C_rec(t).',
 
     // Sidebar Controls
     sidebar_title: 'Parametry simulace',
@@ -471,13 +475,13 @@ export const HELP_TOPICS = {
   },
   crystRate: {
     en: {
-      title: 'Crystallization Rate Constant (k_cryst)',
-      body: 'Kinetic rate at which supersaturated solute nucleates and precipitates into solid micro-crystals when C_free > C_sat.',
+      title: 'Crystallization Rate Constant (k_cryst, ms⁻¹)',
+      body: 'Kinetic rate at which supersaturated solute nucleates and precipitates into solid micro-crystals when C_free > C_sat. Expressed in ms⁻¹ to preserve the Damköhler number (Da = k_cryst · τ_eq ~ 1) on the physical bilayer transport timescale.',
       impact: 'Low k_cryst sustains high supersaturation longer ("parachute" effect), while high k_cryst rapidly drops free concentration toward C_sat.'
     },
     cz: {
-      title: 'Rychlostní konstanta krystalizace (k_cryst)',
-      body: 'Kinetická rychlost, jakou přesycená látka nukleuje a sráží se na pevné mikrokrystaly při C_free > C_sat.',
+      title: 'Rychlostní konstanta krystalizace (k_cryst, ms⁻¹)',
+      body: 'Kinetická rychlost, jakou přesycená látka nukleuje a sráží se na pevné mikrokrystaly při C_free > C_sat. Uvedena v ms⁻¹ tak, aby zachovávala Damköhlerovo číslo (Da = k_cryst · τ_eq ~ 1) na fyzikální časové škále dvojvrstvy.',
       impact: 'Nízké k_cryst udrží přesycení déle (efekt „padáku“ / inhibitoru srážení), zatímco vysoké k_cryst rychle sníží volnou koncentraci k C_sat.'
     }
   },

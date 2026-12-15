@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software in your research or teaching, please cite it as below."
 title: "2D-Permeability-Simulator: An Interactive Web-Based Simulator for Membrane Permeability, Dual-Solute Diffusion, and Crystallization Kinetics"
-version: 1.3.0
+version: 1.4.0
 date-released: 2026-12-15
 url: "https://chemdatalab.github.io/2D-permeability-simulator/"
 repository-code: "https://github.com/chemdatalab/2D-permeability-simulator"

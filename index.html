@@ -191,7 +191,7 @@
               <span id="sim-status-text" data-i18n="status_simulating">Simulating</span>
             </div>
             <div class="time-display">
-              <span data-i18n="time_label">Time t:</span> <strong id="time-val">0.00 s</strong>
+              <span data-i18n="time_label">Time t:</span> <strong id="time-val">0.0 µs</strong>
             </div>
           </div>
 
@@ -241,14 +241,14 @@
 
             <div class="speed-slider-group">
               <label for="sim-speed" data-i18n="rate_label">Rate:</label>
-              <input type="range" id="sim-speed" min="1" max="100" value="1" step="1" />
-              <span id="speed-val">1s/s</span>
+              <input type="range" id="sim-speed" min="1" max="100" value="26" step="1" />
+              <span id="speed-val">100 µs/s</span>
               <div class="speed-quick-buttons">
-                <button class="btn-speed-preset active" data-rate="1" aria-pressed="true">1s/s</button>
-                <button class="btn-speed-preset" data-rate="10" aria-pressed="false">10s/s</button>
-                <button class="btn-speed-preset" data-rate="60" aria-pressed="false">1m/s</button>
-                <button class="btn-speed-preset" data-rate="600" aria-pressed="false">10m/s</button>
-                <button class="btn-speed-preset" data-rate="3600" aria-pressed="false">1h/s ⚡</button>
+                <button class="btn-speed-preset" data-rate="0.00001" aria-pressed="false">10 µs/s</button>
+                <button class="btn-speed-preset active" data-rate="0.0001" aria-pressed="true">100 µs/s</button>
+                <button class="btn-speed-preset" data-rate="0.001" aria-pressed="false">1 ms/s</button>
+                <button class="btn-speed-preset" data-rate="0.01" aria-pressed="false">10 ms/s</button>
+                <button class="btn-speed-preset" data-rate="0.1" aria-pressed="false">100 ms/s ⚡</button>
               </div>
             </div>
 
@@ -296,6 +296,9 @@
                 <span id="flux-chart-sub" class="chart-sub" data-i18n="chart_acc_sub_conc">Cumulative receiver chamber concentration over time</span>
               </div>
               <div class="chart-btn-group">
+                <button id="btn-toggle-analytical" class="btn-mini-toggle" aria-pressed="false" title="Overlay exact Crank / Overton analytical solution (Infinite Dilution)">
+                  <span id="analytical-ref-label" data-i18n="chart_btn_analytical">Analytical Ref</span>
+                </button>
                 <button id="btn-toggle-flux-mode" class="btn-mini-toggle" aria-pressed="false" title="Toggle C_rec(t) vs. Instantaneous Flux J(t) = dC/dt">
                   <span id="flux-mode-label" data-i18n="chart_btn_mode_conc">Show: Flux J(t)</span>
                 </button>
@@ -377,7 +380,7 @@
           <div class="formula-box">
             <span><i>P<sub>eff</sub> = P<sub>0</sub> / (1 + r<sub>cake</sub> C<sub>precip</sub>)</i> &nbsp;|&nbsp; <i>&chi;<sub>AB</sub> = <span id="val-metrics-chi">0.25</span></i></span>
           </div>
-          <p class="metrics-footnote" data-i18n="metrics_timescale_note">Note: τ_lag is the microscopic bilayer transit time (d² / 6D_mem); 2D chamber time t represents macroscopic reservoir equilibration.</p>
+          <p class="metrics-footnote" data-i18n="metrics_timescale_note">Unified physical bilayer timescale: τ_lag = d² / (6 D_mem) directly matches the breakthrough onset on the C_rec(t) chart.</p>
         </div>
 
         <div class="sidebar-header">
@@ -453,9 +456,9 @@
                     <label for="slider-soluteA-crystrate" data-i18n="lbl_crystrate">Crystallization Rate (k_cryst)</label>
                     <button type="button" class="info-btn" data-help="crystRate" aria-label="Explain crystallization rate">i</button>
                   </span>
-                  <span id="val-soluteA-crystrate" class="val-badge">0.15 s⁻¹</span>
+                  <span id="val-soluteA-crystrate" class="val-badge">2.5 ms⁻¹</span>
                 </div>
-                <input type="range" id="slider-soluteA-crystrate" min="0.00" max="0.50" step="0.01" value="0.15" />
+                <input type="range" id="slider-soluteA-crystrate" min="0.0" max="10.0" step="0.1" value="2.5" />
               </div>
 
               <div class="control-item cryst-only">
@@ -578,9 +581,9 @@
                     <label for="slider-soluteB-crystrate" data-i18n="lbl_crystrate">Crystallization Rate (k_cryst)</label>
                     <button type="button" class="info-btn" data-help="crystRate" aria-label="Explain crystallization rate">i</button>
                   </span>
-                  <span id="val-soluteB-crystrate" class="val-badge">0.12 s⁻¹</span>
+                  <span id="val-soluteB-crystrate" class="val-badge">2.0 ms⁻¹</span>
                 </div>
-                <input type="range" id="slider-soluteB-crystrate" min="0.00" max="0.50" step="0.01" value="0.12" />
+                <input type="range" id="slider-soluteB-crystrate" min="0.0" max="10.0" step="0.1" value="2.0" />
               </div>
 
               <div class="control-item cryst-only">

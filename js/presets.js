@@ -1,7 +1,27 @@
 /**
  * presets.js - Single source of truth for default simulation state,
  * solute presets, lipid bilayer presets, minisimulator presets, and Classroom Lab Scenarios.
+ *
+ * Physical time scale:
+ * - `speedMultiplier` is in physical simulated seconds per real second [s_phys / s_real],
+ *   spanning 10 µs/s (1e-5) to 100 ms/s (1e-1) to directly resolve nanoscale bilayer
+ *   lag times (τ_lag ~ 66 µs for fluid POPC, ~944 µs for rigid DPPC gel).
+ * - Crystallization/dissolution rates (`crystRate`, `dissolRate`) are expressed in ms⁻¹
+ *   so Damköhler ratios Da = k_cryst · τ_eq ~ O(1) on the bilayer transport timescale.
  */
+
+export const SPEED_RANGE = Object.freeze({
+  min: 1e-5, // 10 µs/s
+  max: 1e-1  // 100 ms/s
+});
+
+export const SPEED_PRESETS = Object.freeze([
+  { rate: 1e-5, label: '10 µs/s' },
+  { rate: 1e-4, label: '100 µs/s' },
+  { rate: 1e-3, label: '1 ms/s' },
+  { rate: 1e-2, label: '10 ms/s' },
+  { rate: 1e-1, label: '100 ms/s ⚡' }
+]);
 
 export const DEFAULT_PARAMS = Object.freeze({
   regime: 'crystallization', // 'infinite_dilution' | 'crystallization'
@@ -11,7 +31,7 @@ export const DEFAULT_PARAMS = Object.freeze({
   fluidity: 0.55,            // POPC membrane fluidity eta
   thicknessNm: 3.9,          // Hydrophobic core thickness (nm)
   hasChannel: false,         // Transmembrane aqueous pore channel
-  speedMultiplier: 1.0,      // Simulated seconds per real second
+  speedMultiplier: 1e-4,     // 100 µs/s physical bilayer time per real second
 
   // Cross-solute interaction (-1.0: Co-transport, 0.0: Independent, +1.0: Steric crowding)
   interactAB: 0.25,
@@ -32,8 +52,8 @@ export const DEFAULT_PARAMS = Object.freeze({
     hydration: 0.20,
     membraneAffinity: 0.85,
     solubilityLimit: 1.20,
-    crystRate: 0.15,
-    dissolRate: 0.03,
+    crystRate: 2.50,    // ms⁻¹ (scaled Damköhler kinetics on bilayer timescale)
+    dissolRate: 0.50,   // ms⁻¹
     foulingFactor: 0.60,
     color: '#0077ff'
   }),
@@ -54,8 +74,8 @@ export const DEFAULT_PARAMS = Object.freeze({
     hydration: 0.65,
     membraneAffinity: 0.15,
     solubilityLimit: 0.60,
-    crystRate: 0.12,
-    dissolRate: 0.04,
+    crystRate: 2.00,    // ms⁻¹
+    dissolRate: 0.60,   // ms⁻¹
     foulingFactor: 0.40,
     color: '#ff3344'
   })
@@ -110,7 +130,7 @@ export const LAB_SCENARIOS = {
       lipidPreset: 'popc',
       ...LIPID_PRESETS.popc,
       interactAB: 0.0,
-      speedMultiplier: 10
+      speedMultiplier: 1e-4
     }
   },
   lab_dppc_gel: {
@@ -121,7 +141,7 @@ export const LAB_SCENARIOS = {
       lipidPreset: 'dppc_gel',
       ...LIPID_PRESETS.dppc_gel,
       interactAB: 0.0,
-      speedMultiplier: 60
+      speedMultiplier: 1e-3
     }
   },
   lab_bcs2_cryst: {
@@ -132,11 +152,11 @@ export const LAB_SCENARIOS = {
       lipidPreset: 'popc',
       ...LIPID_PRESETS.popc,
       interactAB: 0.0,
-      speedMultiplier: 60,
+      speedMultiplier: 1e-4,
       soluteA: {
         initialConc: 3.0,
         solubilityLimit: 1.00,
-        crystRate: 0.25,
+        crystRate: 4.00,
         foulingFactor: 0.80
       }
     }
@@ -149,7 +169,7 @@ export const LAB_SCENARIOS = {
       lipidPreset: 'popc',
       ...LIPID_PRESETS.popc,
       interactAB: 0.80,
-      speedMultiplier: 10,
+      speedMultiplier: 1e-4,
       soluteA: { initialConc: 2.0 },
       soluteB: { initialConc: 2.0 }
     }
@@ -162,7 +182,7 @@ export const LAB_SCENARIOS = {
       lipidPreset: 'popc',
       ...LIPID_PRESETS.popc,
       interactAB: -0.60,
-      speedMultiplier: 10,
+      speedMultiplier: 1e-4,
       soluteA: { initialConc: 2.0 },
       soluteB: { initialConc: 2.0 }
     }
@@ -187,7 +207,8 @@ export const LAB_SCENARIOS = {
     hintKey: 'hint_hydrophilic',
     overrides: {
       soluteA: { partitionK: 0.15 },
-      soluteB: { partitionK: 0.10 }
+      soluteB: { partitionK: 0.10 },
+      speedMultiplier: 1e-3
     }
   },
   ordered_gel: {
@@ -195,7 +216,8 @@ export const LAB_SCENARIOS = {
     hintKey: 'hint_lab_dppc_gel',
     overrides: {
       lipidPreset: 'dppc_gel',
-      ...LIPID_PRESETS.dppc_gel
+      ...LIPID_PRESETS.dppc_gel,
+      speedMultiplier: 1e-3
     }
   },
   fluid_disordered: {
@@ -206,14 +228,16 @@ export const LAB_SCENARIOS = {
       order: 0.20,
       fluidity: 0.85,
       thicknessNm: 3.9,
-      tempC: 37.0
+      tempC: 37.0,
+      speedMultiplier: 1e-4
     }
   },
   transmembrane_channel: {
     group: 'general',
     hintKey: 'hint_channel',
     overrides: {
-      hasChannel: true
+      hasChannel: true,
+      speedMultiplier: 1e-5
     }
   }
 };

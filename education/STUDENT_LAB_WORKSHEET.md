@@ -75,8 +75,8 @@ Return to the top **2D Simulation Canvas**.
 
 ## 🧪 Part 3: Formulation Science — Supersaturation, Precipitation, and Membrane Caking
 
-1. In the header **Scenario** menu, select **Lab 3: BCS II Supersaturation & Cake Layer** (which switches to **💎 Crystallization** and sets Solute A to $C_{A0} = 3.0\text{ mM}$, $C_{\text{sat}, A} = 1.00\text{ mM}$, $k_{\text{cryst}} = 0.25\text{ s}^{-1}$, $r_{\text{cake}} = 0.80$).
-2. Observe the **2D Simulation Canvas**, the **Receiver Accumulation $C_{\text{rec}}(t)$** chart (and try toggling **Show: Flux $J(t)$**).
+1. In the header **Scenario** menu, select **Lab 3: BCS II Supersaturation & Cake Layer** (which switches to **💎 Crystallization** and sets Solute A to $C_{A0} = 3.0\text{ mM}$, $C_{\text{sat}, A} = 1.00\text{ mM}$, $k_{\text{cryst}} = 4.0\text{ ms}^{-1}$, $r_{\text{cake}} = 0.80$).
+2. Observe the **2D Simulation Canvas**, the **Receiver Accumulation $C_{\text{rec}}(t)$** chart (try toggling **Analytical Ref** to compare against ideal infinite dilution, and **Show: Flux $J(t)$**).
 
 **Questions:**
 - **Q3.1 (Spring-and-Parachute Effect):** Look at the receiver accumulation curve $C_{\text{rec}}(t)$ and instantaneous flux $J(t)$. Why does permeation rise rapidly at early times before slowing down into a plateau?

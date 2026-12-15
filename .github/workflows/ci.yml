@@ -28,3 +28,6 @@ jobs:
 
       - name: Run physics test suite
         run: npm test
+
+      - name: Run analytical verification benchmark
+        run: npm run benchmark

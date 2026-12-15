@@ -5,7 +5,7 @@
  * PointerEvent canvas painting, and clean single-schema CSV exports.
  */
 
-import { SOLUTE_PRESETS, LIPID_PRESETS, LAB_SCENARIOS } from './presets.js';
+import { SOLUTE_PRESETS, LIPID_PRESETS, LAB_SCENARIOS, SPEED_RANGE } from './presets.js';
 
 export class ControlsManager {
   constructor(physics, render, charts, i18n, onStateChange) {
@@ -138,7 +138,7 @@ export class ControlsManager {
     const setRegime = (regimeMode) => {
       this.physics.params.regime = regimeMode;
       this.syncRegimeUI();
-      this.physics.applyCrystallizationKinetics(0.1);
+      this.physics.applyCrystallizationKinetics(0);
       this.physics.rebuildDiffusionMap();
       this.render.updateLegend();
       this.notifyChange();
@@ -320,7 +320,7 @@ export class ControlsManager {
 
       this.bindSlider(`slider-${pfx}-crystrate`, `val-${pfx}-crystrate`, (v) => {
         spec().crystRate = parseFloat(v);
-      }, (v) => `${parseFloat(v).toFixed(2)} s⁻¹`);
+      }, (v) => `${parseFloat(v).toFixed(1)} ms⁻¹`);
 
       this.bindSlider(`slider-${pfx}-fouling`, `val-${pfx}-fouling`, (v) => {
         spec().foulingFactor = parseFloat(v);
@@ -498,12 +498,13 @@ export class ControlsManager {
     canvas.addEventListener('pointercancel', stopPaint);
     window.addEventListener('pointerup', stopPaint);
 
-    // 9. Simulation Rate Controls
+    // 9. Simulation Rate Controls (logarithmic 10 µs/s .. 100 ms/s physical bilayer clock)
     const speedSlider = document.getElementById('sim-speed');
     if (speedSlider) {
       speedSlider.addEventListener('input', (e) => {
         const sliderVal = parseFloat(e.target.value);
-        const rate = Math.pow(3600, (sliderVal - 1) / 99.0);
+        const ratio = SPEED_RANGE.max / SPEED_RANGE.min;
+        const rate = SPEED_RANGE.min * Math.pow(ratio, (sliderVal - 1) / 99.0);
         this.syncSpeedUI(rate);
       });
     }
@@ -552,6 +553,17 @@ export class ControlsManager {
         const isLog = this.charts.profileScaleMode === 'log';
         btnToggleScale.classList.toggle('active', isLog);
         btnToggleScale.setAttribute('aria-pressed', String(isLog));
+        this.charts.update();
+      });
+    }
+
+    const btnToggleAnalytical = document.getElementById('btn-toggle-analytical');
+    if (btnToggleAnalytical) {
+      btnToggleAnalytical.addEventListener('click', () => {
+        this.charts.showAnalyticalRef = !this.charts.showAnalyticalRef;
+        const active = this.charts.showAnalyticalRef;
+        btnToggleAnalytical.classList.toggle('active', active);
+        btnToggleAnalytical.setAttribute('aria-pressed', String(active));
         this.charts.update();
       });
     }
@@ -610,23 +622,33 @@ export class ControlsManager {
   }
 
   syncSpeedUI(rateSecPerSec) {
-    this.physics.params.speedMultiplier = rateSecPerSec;
+    const clampedRate = Math.max(SPEED_RANGE.min, Math.min(SPEED_RANGE.max, rateSecPerSec));
+    this.physics.params.speedMultiplier = clampedRate;
     const speedSlider = document.getElementById('sim-speed');
     const speedValDisplay = document.getElementById('speed-val');
 
     if (speedSlider) {
-      const sliderVal = 1.0 + 99.0 * (Math.log(Math.max(1, rateSecPerSec)) / Math.log(3600));
+      const ratio = SPEED_RANGE.max / SPEED_RANGE.min;
+      const sliderVal = 1.0 + 99.0 * (Math.log(clampedRate / SPEED_RANGE.min) / Math.log(ratio));
       speedSlider.value = sliderVal;
     }
 
-    let displayStr = `${rateSecPerSec.toFixed(0)}s/s`;
-    if (rateSecPerSec >= 3600) displayStr = `${(rateSecPerSec / 3600).toFixed(1)}h/s`;
-    else if (rateSecPerSec >= 60) displayStr = `${(rateSecPerSec / 60).toFixed(1)}m/s`;
+    let displayStr;
+    if (clampedRate < 1e-3) {
+      const us = clampedRate * 1e6;
+      displayStr = `${us >= 100 ? us.toFixed(0) : us.toFixed(0)} µs/s`;
+    } else if (clampedRate < 1.0) {
+      const ms = clampedRate * 1e3;
+      const nearInt = Math.abs(ms - Math.round(ms)) < 0.05;
+      displayStr = `${nearInt ? Math.round(ms) : ms.toFixed(1)} ms/s`;
+    } else {
+      displayStr = `${clampedRate.toFixed(2)} s/s`;
+    }
     if (speedValDisplay) speedValDisplay.textContent = displayStr;
 
     document.querySelectorAll('.btn-speed-preset').forEach((btn) => {
       const btnRate = parseFloat(btn.dataset.rate);
-      const active = Math.abs(btnRate - rateSecPerSec) < 0.5;
+      const active = btnRate > 0 && Math.abs(Math.log10(btnRate / clampedRate)) < 0.04;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
@@ -700,26 +722,30 @@ export class ControlsManager {
     const pB = p.getPrecipProfile1D('B');
 
     const rows = [
-      'Grid_X,Region,C_free_A_mM,u_A_mM,C_precip_A_mM,C_free_B_mM,u_B_mM,C_precip_B_mM'
+      'Grid_X,Position_nm,Region,C_free_A_mM,u_A_mM,C_precip_A_mM,C_free_B_mM,u_B_mM,C_precip_B_mM'
     ];
+    const dxNm = p.dxCm * 1e7;
     for (let x = 0; x < nx; x++) {
       const region = (x < p.memStart) ? 'Donor' : (x < p.memEnd ? 'Membrane' : 'Receiver');
-      rows.push(`${x},${region},${cA[x].toFixed(5)},${uA[x].toFixed(5)},${pA[x].toFixed(5)},${cB[x].toFixed(5)},${uB[x].toFixed(5)},${pB[x].toFixed(5)}`);
+      const posNm = ((x + 0.5) * dxNm).toFixed(3);
+      rows.push(`${x},${posNm},${region},${cA[x].toFixed(6)},${uA[x].toFixed(6)},${pA[x].toFixed(6)},${cB[x].toFixed(6)},${uB[x].toFixed(6)},${pB[x].toFixed(6)}`);
     }
-    this.downloadCSV(`permeability_profile_${p.params.regime}_t${Math.round(p.time)}s.csv`, rows.join('\n') + '\n');
+    const tTag = p.time < 1e-3 ? `${Math.round(p.time * 1e6)}us` : `${(p.time * 1e3).toFixed(2)}ms`;
+    this.downloadCSV(`permeability_profile_${p.params.regime}_t${tTag}.csv`, rows.join('\n') + '\n');
   }
 
   exportTimeSeriesCSV() {
     const p = this.physics;
     const rows = [
-      'Time_s,C_receiver_A_mM,Flux_J_A_mM_per_s,C_receiver_B_mM,Flux_J_B_mM_per_s'
+      'Time_s,Time_us,C_receiver_A_mM,Flux_J_A_mM_per_s,C_receiver_B_mM,Flux_J_B_mM_per_s'
     ];
     for (let i = 0; i < p.timeHistory.length; i++) {
       const t = p.timeHistory[i];
       const fh = p.fluxHistory[i];
-      rows.push(`${t.toFixed(3)},${(fh.concA || 0).toFixed(6)},${(fh.fluxA || 0).toFixed(6)},${(fh.concB || 0).toFixed(6)},${(fh.fluxB || 0).toFixed(6)}`);
+      rows.push(`${t.toExponential(6)},${(t * 1e6).toFixed(3)},${(fh.concA || 0).toFixed(6)},${(fh.fluxA || 0).toExponential(5)},${(fh.concB || 0).toFixed(6)},${(fh.fluxB || 0).toExponential(5)}`);
     }
-    this.downloadCSV(`permeability_timeseries_${p.params.regime}_t${Math.round(p.time)}s.csv`, rows.join('\n') + '\n');
+    const tTag = p.time < 1e-3 ? `${Math.round(p.time * 1e6)}us` : `${(p.time * 1e3).toFixed(2)}ms`;
+    this.downloadCSV(`permeability_timeseries_${p.params.regime}_t${tTag}.csv`, rows.join('\n') + '\n');
   }
 
   syncManualRadiusBadges() {
@@ -752,7 +778,7 @@ export class ControlsManager {
 
       setVal(`slider-${pfx}-conc`, `val-${pfx}-conc`, s.initialConc, `${s.initialConc.toFixed(1)} mM`);
       setVal(`slider-${pfx}-sat`, `val-${pfx}-sat`, s.solubilityLimit || 1.2, `${(s.solubilityLimit || 1.2).toFixed(2)} mM`);
-      setVal(`slider-${pfx}-crystrate`, `val-${pfx}-crystrate`, s.crystRate !== undefined ? s.crystRate : 0.15, `${(s.crystRate !== undefined ? s.crystRate : 0.15).toFixed(2)} s⁻¹`);
+      setVal(`slider-${pfx}-crystrate`, `val-${pfx}-crystrate`, s.crystRate !== undefined ? s.crystRate : 2.5, `${(s.crystRate !== undefined ? s.crystRate : 2.5).toFixed(1)} ms⁻¹`);
       setVal(`slider-${pfx}-fouling`, `val-${pfx}-fouling`, s.foulingFactor !== undefined ? s.foulingFactor : 0.6, (s.foulingFactor !== undefined ? s.foulingFactor : 0.6).toFixed(2));
       setVal(`slider-${pfx}-partition`, `val-${pfx}-partition`, s.partitionK, s.partitionK.toFixed(2));
       setVal(`slider-${pfx}-radius`, `val-${pfx}-radius`, rh, `${rh.toFixed(2)} nm`);

@@ -241,7 +241,8 @@ export class RenderEngine {
   renderCrystalsAndCaking() {
     if (this.physics.params.regime !== 'crystallization') return;
 
-    const { C_precip_A, C_precip_B, nx, ny, memStart, viewSolute, time } = this.physics;
+    const { C_precip_A, C_precip_B, nx, ny, memStart, viewSolute, visualTime } = this.physics;
+    const time = visualTime || 0;
     const cellW = this.width / nx;
     const cellH = this.height / ny;
 
@@ -455,7 +456,8 @@ export class RenderEngine {
 
     this.renderMacroHeatmap();
 
-    const { memStart, memEnd, nx, params, time } = this.physics;
+    const { memStart, memEnd, nx, params, visualTime } = this.physics;
+    const time = visualTime || 0;
     const { order, fluidity } = params;
 
     const x1 = (memStart / nx) * this.width;

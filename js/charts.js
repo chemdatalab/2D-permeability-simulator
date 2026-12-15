@@ -18,6 +18,7 @@ export class ChartEngine {
     this.profileScaleMode = 'auto'; // 'auto' | 'log'
     this.profileQuantity = 'C';     // 'C' | 'u'
     this.fluxPlotMode = 'conc';     // 'conc' | 'flux'
+    this.showAnalyticalRef = false; // Optional exact Crank/Overton closed-box reference overlay
 
     this._lastSizes = new WeakMap();
     this.setupResizeObserver();
@@ -106,6 +107,10 @@ export class ChartEngine {
         ? this.t('chart_btn_mode_flux')
         : this.t('chart_btn_mode_conc');
     }
+    const lblAna = document.getElementById('analytical-ref-label');
+    if (lblAna) {
+      lblAna.textContent = this.t('chart_btn_analytical');
+    }
   }
 
   update() {
@@ -115,15 +120,23 @@ export class ChartEngine {
   }
 
   formatTimeScale(sec, totalSpan) {
-    if (!Number.isFinite(sec) || sec < 0) sec = 0;
-    if (totalSpan < 120) {
-      return `${sec.toFixed(1)}s`;
+    if (!Number.isFinite(sec) || sec <= 0) {
+      if (totalSpan < 1e-3) return '0 µs';
+      if (totalSpan < 1.0) return '0 ms';
+      return '0 s';
+    }
+    if (totalSpan < 1e-3) {
+      const us = sec * 1e6;
+      return totalSpan < 5e-5 ? `${us.toFixed(1)} µs` : `${us.toFixed(0)} µs`;
+    } else if (totalSpan < 1.0) {
+      const ms = sec * 1e3;
+      return totalSpan < 0.01 ? `${ms.toFixed(2)} ms` : `${ms.toFixed(1)} ms`;
+    } else if (totalSpan < 120) {
+      return `${sec.toFixed(2)} s`;
     } else if (totalSpan < 7200) {
-      return `${(sec / 60).toFixed(1)}m`;
-    } else if (totalSpan < 172800) {
-      return `${(sec / 3600).toFixed(1)}h`;
+      return `${(sec / 60).toFixed(1)} min`;
     } else {
-      return `${(sec / 86400).toFixed(1)}d`;
+      return `${(sec / 3600).toFixed(1)} h`;
     }
   }
 
@@ -145,6 +158,9 @@ export class ChartEngine {
         soluteB: '#dc2626',
         soluteBFill: 'rgba(220, 38, 38, 0.14)',
         soluteBPrecip: 'rgba(244, 63, 94, 0.32)',
+        refStrokeA: '#0369a1',
+        refStrokeB: '#991b1b',
+        refMarker: 'rgba(15, 23, 42, 0.55)',
         accent: '#0f766e'
       };
     } else {
@@ -163,22 +179,28 @@ export class ChartEngine {
         soluteB: '#fb7185',
         soluteBFill: 'rgba(251, 113, 133, 0.18)',
         soluteBPrecip: 'rgba(255, 100, 70, 0.34)',
+        refStrokeA: '#e0f2fe',
+        refStrokeB: '#ffe4e6',
+        refMarker: 'rgba(248, 250, 252, 0.55)',
         accent: '#2dd4bf'
       };
     }
   }
 
-  drawLegendRow(ctx, tc, w, padR, y, viewSolute) {
+  drawLegendRow(ctx, tc, w, padR, y, viewSolute, showAnalytical = false) {
     ctx.save();
     ctx.font = '600 10.5px Inter, sans-serif';
     ctx.textAlign = 'left';
 
     const items = [];
     if (viewSolute === 'A' || viewSolute === 'both') {
-      items.push({ label: this.t('chart_solute_A'), color: tc.soluteA, dashed: false });
+      items.push({ label: this.t('chart_solute_A'), color: tc.soluteA, dash: [] });
     }
     if (viewSolute === 'B' || viewSolute === 'both') {
-      items.push({ label: this.t('chart_solute_B'), color: tc.soluteB, dashed: true });
+      items.push({ label: this.t('chart_solute_B'), color: tc.soluteB, dash: [5, 3] });
+    }
+    if (showAnalytical) {
+      items.push({ label: this.t('chart_analytical_legend'), color: tc.refMarker, dash: [2, 2.5] });
     }
 
     let cursorX = w - padR;
@@ -189,7 +211,7 @@ export class ChartEngine {
 
       ctx.strokeStyle = it.color;
       ctx.lineWidth = 2.4;
-      ctx.setLineDash(it.dashed ? [5, 3] : []);
+      ctx.setLineDash(it.dash);
       ctx.beginPath();
       ctx.moveTo(startX, y - 3.5);
       ctx.lineTo(startX + 16, y - 3.5);
@@ -454,10 +476,10 @@ export class ChartEngine {
     ctx.font = '500 10px JetBrains Mono, monospace';
     ctx.fillStyle = tc.textMuted;
     ctx.textAlign = 'left';
-    ctx.fillText(isFluxRateMode ? 'J(t) = dC/dt [mM/s]' : 'C_rec(t) [mM]', padL, 29);
-    this.drawLegendRow(ctx, tc, w, padR, 29, viewSolute);
 
     if (fluxHistory.length < 2) {
+      ctx.fillText(isFluxRateMode ? 'J(t) = dC/dt [mM/ms]' : 'C_rec(t) [mM]', padL, 29);
+      this.drawLegendRow(ctx, tc, w, padR, 29, viewSolute, this.showAnalyticalRef);
       ctx.strokeStyle = tc.gridLine;
       ctx.lineWidth = 1;
       for (let v = 0; v <= 1.0; v += 0.25) {
@@ -473,11 +495,16 @@ export class ChartEngine {
       ctx.fillText('0', padL - 6, padT + plotH + 3.5);
       ctx.textAlign = 'center';
       ctx.fillStyle = tc.accent;
-      ctx.fillText(this.t('chart_total_time', { t: '0.0s' }), padL + plotW / 2, h - 4);
+      ctx.fillText(this.t('chart_total_time', { t: '0.0 µs' }), padL + plotW / 2, h - 4);
       return;
     }
 
-    let maxValA = 1e-5, maxValB = 1e-5;
+    const latestTime = Math.max(this.physics.fixedDt || 1e-6, timeHistory[timeHistory.length - 1] || 0);
+    const minSpan = Math.max((this.physics.fixedDt || 1e-6) * 20, 5e-5);
+    const timeSpan = Math.max(minSpan, latestTime);
+    const startTime = 0.0;
+
+    let maxValA = 1e-6, maxValB = 1e-6;
     for (let i = 0; i < fluxHistory.length; i++) {
       const vA = fluxHistory[i][keyA] || 0;
       const vB = fluxHistory[i][keyB] || 0;
@@ -485,18 +512,56 @@ export class ChartEngine {
       if (vB > maxValB) maxValB = vB;
     }
 
+    // Precompute analytical Crank / Carslaw-Jaeger closed-box reference curves if enabled
+    let anaSeriesA = null;
+    let anaSeriesB = null;
+    let tauLagA = 0;
+    if (this.showAnalyticalRef) {
+      const samples = 80;
+      if (viewSolute === 'A' || viewSolute === 'both') {
+        anaSeriesA = new Float64Array(samples + 1);
+        for (let k = 0; k <= samples; k++) {
+          const tSample = (k / samples) * timeSpan;
+          const res = this.physics.getAnalyticalReceiverAt('A', tSample);
+          if (k === 1) tauLagA = res.tauLag;
+          const val = isFluxRateMode ? res.flux : res.conc;
+          anaSeriesA[k] = val;
+          if (val > maxValA) maxValA = val;
+        }
+      }
+      if (viewSolute === 'B' || viewSolute === 'both') {
+        anaSeriesB = new Float64Array(samples + 1);
+        for (let k = 0; k <= samples; k++) {
+          const tSample = (k / samples) * timeSpan;
+          const res = this.physics.getAnalyticalReceiverAt('B', tSample);
+          const val = isFluxRateMode ? res.flux : res.conc;
+          anaSeriesB[k] = val;
+          if (val > maxValB) maxValB = val;
+        }
+      }
+    }
+
     let rawMax = maxValA;
     if (viewSolute === 'B') rawMax = maxValB;
     else if (viewSolute === 'both') rawMax = Math.max(maxValA, maxValB);
 
-    const maxFluxY = Math.max(1e-5, rawMax * 1.2);
+    // Express flux cleanly in mM/ms when rates exceed 10 mM/s on the bilayer timescale
+    const fluxDisplayScale = (isFluxRateMode && rawMax >= 10) ? 1e-3 : 1.0;
+    const fluxUnitLabel = isFluxRateMode
+      ? (fluxDisplayScale < 1 ? 'J(t) = dC/dt [mM/ms]' : 'J(t) = dC/dt [mM/s]')
+      : 'C_rec(t) [mM]';
+
+    ctx.fillText(fluxUnitLabel, padL, 29);
+    this.drawLegendRow(ctx, tc, w, padR, 29, viewSolute, this.showAnalyticalRef);
+
+    const maxFluxY = Math.max(1e-6, rawMax * 1.2);
 
     ctx.strokeStyle = tc.gridLine;
     ctx.lineWidth = 1;
 
     for (let step = 0; step <= 4; step++) {
       const frac = step / 4;
-      const v = frac * maxFluxY;
+      const vDisp = frac * maxFluxY * fluxDisplayScale;
       const yPos = padT + plotH * (1.0 - frac);
 
       ctx.beginPath();
@@ -507,13 +572,9 @@ export class ChartEngine {
       ctx.font = '500 9.5px JetBrains Mono, monospace';
       ctx.fillStyle = tc.textAxis;
       ctx.textAlign = 'right';
-      const labelStr = v === 0 ? '0' : (v < 0.01 ? v.toExponential(1) : (v < 0.1 ? v.toFixed(3) : v.toFixed(2)));
+      const labelStr = vDisp === 0 ? '0' : (vDisp < 0.01 ? vDisp.toExponential(1) : (vDisp < 0.1 ? vDisp.toFixed(3) : (vDisp >= 100 ? vDisp.toFixed(0) : vDisp.toFixed(2))));
       ctx.fillText(labelStr, padL - 6, yPos + 3.5);
     }
-
-    const latestTime = Math.max(1.0, timeHistory[timeHistory.length - 1] || 1.0);
-    const timeSpan = Math.max(5.0, latestTime);
-    const startTime = 0.0;
 
     const drawFluxSeries = (key, color, fillColor, dashed) => {
       ctx.save();
@@ -556,6 +617,51 @@ export class ChartEngine {
     }
     if (viewSolute === 'B' || viewSolute === 'both') {
       drawFluxSeries(keyB, tc.soluteB, tc.soluteBFill, true);
+    }
+
+    // Draw optional analytical Crank / Overton closed-box reference overlay
+    if (this.showAnalyticalRef) {
+      const drawAnalyticalCurve = (series, color) => {
+        if (!series) return;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.9;
+        ctx.setLineDash([2.5, 3]);
+        ctx.beginPath();
+        const lastIdx = series.length - 1;
+        for (let k = 0; k <= lastIdx; k++) {
+          const px = padL + (k / lastIdx) * plotW;
+          const normVal = Math.min(1.0, series[k] / maxFluxY);
+          const py = padT + plotH * (1.0 - normVal);
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      drawAnalyticalCurve(anaSeriesA, tc.refStrokeA);
+      drawAnalyticalCurve(anaSeriesB, tc.refStrokeB);
+
+      // Subtle vertical τ_lag,A reference tick when within the visible time span
+      if (tauLagA > 0 && tauLagA <= timeSpan && (viewSolute === 'A' || viewSolute === 'both')) {
+        const tx = padL + (tauLagA / timeSpan) * plotW;
+        ctx.save();
+        ctx.strokeStyle = tc.refMarker;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(tx, padT);
+        ctx.lineTo(tx, padT + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '600 9px JetBrains Mono, monospace';
+        ctx.fillStyle = tc.refMarker;
+        ctx.textAlign = tx > padL + plotW * 0.78 ? 'right' : 'left';
+        const dxLbl = tx > padL + plotW * 0.78 ? -4 : 4;
+        ctx.fillText(`τ_lag=${this.physics.formatLagTime(tauLagA)}`, tx + dxLbl, padT + 11);
+        ctx.restore();
+      }
     }
 
     const numTicks = 5;

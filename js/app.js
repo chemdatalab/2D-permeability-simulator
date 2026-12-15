@@ -40,7 +40,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const membranePhaseDesc = document.getElementById('membrane-phase-desc');
 
   function formatSimTime(sec) {
-    if (!Number.isFinite(sec) || sec < 0) return '0.00 s';
+    if (!Number.isFinite(sec) || sec <= 0) return '0.0 µs';
+    if (sec < 1e-3) return `${(sec * 1e6).toFixed(1)} µs`;
+    if (sec < 1.0) return `${(sec * 1e3).toFixed(2)} ms`;
     if (sec < 120) return `${sec.toFixed(2)} s`;
     if (sec < 7200) return `${(sec / 60).toFixed(2)} min`;
     return `${(sec / 3600).toFixed(2)} h`;
@@ -147,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnStep) {
     btnStep.addEventListener('click', () => {
       updatePlayState(false);
-      physics.step(1 / 30);
+      physics.stepSingle();
       controls.updateMetricsUI();
       syncAllUI();
     });
@@ -173,7 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (e.key === '.') {
       e.preventDefault();
       updatePlayState(false);
-      physics.step(1 / 30);
+      physics.stepSingle();
       controls.updateMetricsUI();
       syncAllUI();
     } else if ((e.key === 'r' || e.key === 'R') && tag !== 'button') {
@@ -192,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
       lastTime = currentTime;
 
       if (isRunning) {
-        physics.step(dtReal);
+        physics.step(dtReal, { maxWallMs: 14 });
         charts.update();
         render.markDirty();
         frameCounter++;

@@ -25,13 +25,17 @@ This project adheres to the Contributor Covenant Code of Conduct. By participati
    ```bash
    git checkout -b feature/my-new-feature
    ```
-2. Verify all existing tests pass:
+2. Verify all automated tests and the analytical verification benchmark pass:
    ```bash
-   node tests/physics.test.js
+   npm test
+   # or directly:
+   node --test tests/physics.test.js
+
+   npm run benchmark
    ```
-3. Ensure strict syntax and formatting:
+3. Ensure strict ES module syntax across all scripts:
    ```bash
-   node -c js/*.js
+   npm run lint:syntax
    ```
 4. Commit your changes with clear, descriptive commit messages:
    ```bash

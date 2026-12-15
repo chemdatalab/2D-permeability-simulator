@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PhysicsEngine } from '../js/physics.js';
-import { LAB_SCENARIOS } from '../js/presets.js';
+import { LAB_SCENARIOS, LIPID_PRESETS, SPEED_PRESETS } from '../js/presets.js';
 import { TRANSLATIONS, HELP_TOPICS } from '../js/i18n.js';
 
 function totalMass(freeArr, precipArr = null) {
@@ -20,11 +20,69 @@ function totalMass(freeArr, precipArr = null) {
   return sum;
 }
 
+function measureConstantBoundary(K, lipidPreset = 'popc', thicknessNm = null) {
+  const sim = new PhysicsEngine(160, 10);
+  sim.params.regime = 'infinite_dilution';
+  sim.params.interactAB = 0.0;
+  sim.params.hasChannel = false;
+
+  const lp = LIPID_PRESETS[lipidPreset] || LIPID_PRESETS.popc;
+  sim.params.lipidPreset = lipidPreset;
+  sim.params.order = lp.order;
+  sim.params.fluidity = lp.fluidity;
+  sim.params.tempC = lp.tempC;
+  sim.params.thicknessNm = thicknessNm !== null ? thicknessNm : lp.thicknessNm;
+
+  sim.params.soluteA.partitionK = K;
+  sim.params.soluteA.initialConc = 1.0;
+  sim.resetFields();
+
+  for (let y = 0; y < sim.ny; y++) {
+    for (let x = 0; x < sim.memStart; x++) {
+      const idx = y * sim.nx + x;
+      sim.mask_A[idx] = 0;
+      sim.u_A[idx] = 1.0;
+      sim.C_A[idx] = 1.0;
+    }
+    for (let x = sim.memEnd; x < sim.nx; x++) {
+      const idx = y * sim.nx + x;
+      sim.mask_A[idx] = 1;
+      sim.u_A[idx] = 0.0;
+      sim.C_A[idx] = 0.0;
+    }
+  }
+
+  const m = sim.getCalculatedMetrics().soluteA;
+  const P_ana = m.P_val;
+  const tau_ana = m.lagTimeSec;
+
+  const targetT = 8.0 * tau_ana;
+  const dt = sim.fixedDt;
+  let Q = 0.0;
+  let prevJ = 0.0;
+
+  while (sim.time < targetT) {
+    sim.stepFixed(dt, true);
+    const J = sim.getMembraneExitFluxPhys('A');
+    Q += 0.5 * (prevJ + J) * dt;
+    prevJ = J;
+  }
+
+  return {
+    P_ana,
+    P_num: prevJ,
+    tau_ana,
+    tau_num: sim.time - Q / Math.max(1e-24, prevJ)
+  };
+}
+
 test('1. Grid initialization and membrane slab geometry', () => {
   const engine = new PhysicsEngine(160, 50);
   assert.equal(engine.nx, 160);
   assert.equal(engine.ny, 50);
   assert.ok(engine.memStart > 0 && engine.memEnd > engine.memStart, 'Membrane boundaries must be ordered and interior');
+  const nMem = engine.memEnd - engine.memStart;
+  assert.ok(Math.abs(engine.dxCm * nMem - engine.params.thicknessNm * 1e-7) < 1e-15, 'dxCm * N_mem must equal physical thickness');
 });
 
 test('2. Molecular hydrodynamics & Perrin ellipsoid shape factors (sphere, disc, rod)', () => {
@@ -65,14 +123,15 @@ test('3. Arrhenius temperature scaling is 1.0 at 25°C and strictly increasing w
 });
 
 test('4. Strict mass conservation in closed domain (Infinite Dilution)', () => {
-  const sim = new PhysicsEngine(60, 20);
+  const sim = new PhysicsEngine(80, 20);
   sim.params.regime = 'infinite_dilution';
+  sim.params.speedMultiplier = 1e-3;
   sim.resetFields();
 
   const initialMassA = totalMass(sim.C_A);
   const initialMassB = totalMass(sim.C_B);
 
-  for (let s = 0; s < 40; s++) {
+  for (let s = 0; s < 30; s++) {
     sim.step(1 / 30);
   }
 
@@ -82,12 +141,12 @@ test('4. Strict mass conservation in closed domain (Infinite Dilution)', () => {
   const deltaA = Math.abs(finalMassA - initialMassA) / initialMassA * 100;
   const deltaB = Math.abs(finalMassB - initialMassB) / initialMassB * 100;
 
-  assert.ok(deltaA < 0.01, `Solute A mass diverged by ${deltaA.toFixed(6)}%`);
-  assert.ok(deltaB < 0.01, `Solute B mass diverged by ${deltaB.toFixed(6)}%`);
+  assert.ok(deltaA < 0.001, `Solute A mass diverged by ${deltaA.toFixed(6)}%`);
+  assert.ok(deltaB < 0.001, `Solute B mass diverged by ${deltaB.toFixed(6)}%`);
 });
 
 test('5. Partition jump condition, chemical potential, and log10(K) vs log10(P_eff) separation', () => {
-  const sim = new PhysicsEngine(60, 20);
+  const sim = new PhysicsEngine(80, 20);
   sim.params.regime = 'infinite_dilution';
   sim.resetFields();
 
@@ -95,11 +154,11 @@ test('5. Partition jump condition, chemical potential, and log10(K) vs log10(P_e
   const donorIdx = 5 * sim.nx + 5;
   assert.equal(sim.u_A[donorIdx], sim.C_A[donorIdx]);
 
-  // Step forward and check that inside the membrane C_A / u_A === K_A
-  sim.step(0.1);
+  // Advance 50 us and check C_mem / u_mem === K
+  sim.advanceTo(5e-5);
   const memIdx = 10 * sim.nx + sim.memStart;
   assert.ok(sim.C_A[memIdx] > 0, 'Solute A should enter the membrane');
-  assert.ok(Math.abs(sim.C_A[memIdx] / sim.u_A[memIdx] - 3.05) < 1e-4, 'C_mem / u_mem must equal K');
+  assert.ok(Math.abs(sim.C_A[memIdx] / sim.u_A[memIdx] - 3.05) < 1e-9, 'C_mem / u_mem must equal K');
 
   const metrics = sim.getCalculatedMetrics();
   assert.ok(Math.abs(metrics.soluteA.logK_val - Math.log10(3.05)) < 1e-4, 'logK must equal log10(K)');
@@ -109,42 +168,35 @@ test('5. Partition jump condition, chemical potential, and log10(K) vs log10(P_e
 });
 
 test('6. Crystallization kinetics, cake fouling, and total mass conservation across regime switch', () => {
-  const crystSim = new PhysicsEngine(80, 30);
-  crystSim.params.regime = 'crystallization';
-  crystSim.params.soluteA.initialConc = 3.0;
-  crystSim.params.soluteA.solubilityLimit = 1.0;
-  crystSim.params.soluteA.crystRate = 0.25;
-  crystSim.params.soluteA.foulingFactor = 0.80;
-  crystSim.resetFields();
+  const crystSim = new PhysicsEngine(80, 20);
+  crystSim.applyScenario('lab_bcs2_cryst');
 
   const massBefore = totalMass(crystSim.C_A, crystSim.C_precip_A);
   const P0 = crystSim.getCalculatedMetrics().soluteA.P_val;
 
-  for (let s = 0; s < 60; s++) {
-    crystSim.step(0.1);
-  }
+  crystSim.advanceTo(5e-4); // 500 us physical bilayer time
 
   const precipTotal = totalMass(crystSim.C_precip_A);
   const massAfter = totalMass(crystSim.C_A, crystSim.C_precip_A);
   const deltaPct = Math.abs(massAfter - massBefore) / massBefore * 100;
 
   assert.ok(precipTotal > 0, 'Supersaturated solute must precipitate');
-  assert.ok(deltaPct < 0.01, `Total mass (free + precip) diverged by ${deltaPct.toFixed(6)}%`);
+  assert.ok(deltaPct < 0.001, `Total mass (free + precip) diverged by ${deltaPct.toFixed(6)}%`);
 
   const metricsAfter = crystSim.getCalculatedMetrics();
-  assert.ok(metricsAfter.soluteA.P_val < P0, 'Surface cake layer must reduce effective permeability P_eff');
+  assert.ok(metricsAfter.soluteA.P_val < P0 * 0.85, `Surface cake layer must significantly reduce P_eff (${metricsAfter.soluteA.P_val} vs ${P0})`);
   assert.ok(typeof metricsAfter.soluteA.lagTimePhys === 'string' && metricsAfter.soluteA.lagTimePhys.length > 0);
 
   // Switch back to infinite dilution: solid crystals redissolve conserving total mass
   crystSim.params.regime = 'infinite_dilution';
-  crystSim.applyCrystallizationKinetics(0.1);
+  crystSim.applyCrystallizationKinetics(0);
   assert.equal(totalMass(crystSim.C_precip_A), 0, 'Precipitate must redissolve in infinite dilution');
   const massAfterRedissolve = totalMass(crystSim.C_A);
-  assert.ok(Math.abs(massAfterRedissolve - massBefore) / massBefore * 100 < 0.01);
+  assert.ok(Math.abs(massAfterRedissolve - massBefore) / massBefore * 100 < 0.001);
 });
 
 test('7. Deterministic scenario switching has zero state leakage', () => {
-  const sim = new PhysicsEngine(80, 30);
+  const sim = new PhysicsEngine(80, 20);
   sim.applyScenario('ordered_gel');
   assert.equal(sim.params.lipidPreset, 'dppc_gel');
   assert.equal(sim.params.order, 0.90);
@@ -163,7 +215,6 @@ test('7. Deterministic scenario switching has zero state leakage', () => {
   assert.equal(sim.params.fluidity, 0.55);
   assert.equal(sim.params.soluteA.partitionK, 3.05);
 
-  // Verify every declared Lab Scenario applies cleanly
   for (const id of Object.keys(LAB_SCENARIOS)) {
     sim.applyScenario(id);
     assert.equal(sim.currentScenario, id);
@@ -181,14 +232,14 @@ test('8. Persistent source uses own initialConc even when K_A === K_B', () => {
   sim.resetFields();
 
   sim.paintSolute(10, 10, 1, 'source', 'A');
-  sim.step(1 / 30);
+  sim.stepFixed(sim.fixedDt);
 
   const idx = 10 * sim.nx + 10;
-  assert.ok(Math.abs(sim.u_A[idx] - 4.0) < 1e-5, `Solute A source should stay 4.0, got ${sim.u_A[idx]}`);
+  assert.ok(Math.abs(sim.u_A[idx] - 4.0) < 1e-9, `Solute A source should stay 4.0, got ${sim.u_A[idx]}`);
 });
 
-test('9. Aqueous pore channel increases effective permeability metrics for hydrophilic solute', () => {
-  const sim = new PhysicsEngine(80, 30);
+test('9. Aqueous pore channel increases effective permeability metrics & preserves 2D ADI mass conservation', () => {
+  const sim = new PhysicsEngine(80, 20);
   sim.params.regime = 'infinite_dilution';
   sim.params.hasChannel = false;
   sim.resetFields();
@@ -197,21 +248,35 @@ test('9. Aqueous pore channel increases effective permeability metrics for hydro
   sim.params.hasChannel = true;
   sim.rebuildDiffusionMap();
   const pOpenB = sim.getCalculatedMetrics().soluteB.P_val;
-
   assert.ok(pOpenB > pClosedB * 10, `Expected aqueous pore to strongly boost hydrophilic P_eff (${pOpenB} vs ${pClosedB})`);
+
+  const massBeforeA = totalMass(sim.C_A);
+  const massBeforeB = totalMass(sim.C_B);
+  for (let s = 0; s < 25; s++) sim.stepFixed(sim.fixedDt);
+  const massAfterA = totalMass(sim.C_A);
+  const massAfterB = totalMass(sim.C_B);
+
+  const errA = Math.abs(massAfterA - massBeforeA) / massBeforeA * 100;
+  const errB = Math.abs(massAfterB - massBeforeB) / massBeforeB * 100;
+  assert.ok(errA < 0.001, `2D ADI pore mass A diverged by ${errA.toFixed(6)}%`);
+  assert.ok(errB < 0.001, `2D ADI pore mass B diverged by ${errB.toFixed(6)}%`);
 });
 
-test('10. Frame-rate independent simulation clock (dtReal)', () => {
-  const sim60 = new PhysicsEngine(60, 20);
-  const sim120 = new PhysicsEngine(60, 20);
-  sim60.params.speedMultiplier = 1.0;
-  sim120.params.speedMultiplier = 1.0;
+test('10. Frame-rate independent simulation clock and field state (60 Hz vs 120 Hz)', () => {
+  const sim60 = new PhysicsEngine(80, 20);
+  const sim120 = new PhysicsEngine(80, 20);
+  sim60.params.speedMultiplier = 1e-4;
+  sim120.params.speedMultiplier = 1e-4;
 
   for (let i = 0; i < 60; i++) sim60.step(1 / 60);
   for (let i = 0; i < 120; i++) sim120.step(1 / 120);
 
-  assert.ok(Math.abs(sim60.time - 1.0) < 1e-5, `60Hz clock should advance 1.0s, got ${sim60.time}`);
-  assert.ok(Math.abs(sim120.time - 1.0) < 1e-5, `120Hz clock should advance 1.0s, got ${sim120.time}`);
+  assert.ok(Math.abs(sim60.time - sim120.time) < 1e-12, `60Hz (${sim60.time}) and 120Hz (${sim120.time}) clocks must match`);
+  assert.ok(Math.abs(sim60.time - 1e-4) <= sim60.fixedDt, `Clock should advance ~100 us, got ${sim60.time}`);
+
+  const cRec60 = sim60.fluxHistory[sim60.fluxHistory.length - 1].concA;
+  const cRec120 = sim120.fluxHistory[sim120.fluxHistory.length - 1].concA;
+  assert.ok(Math.abs(cRec60 - cRec120) < 1e-12, `60Hz (${cRec60}) and 120Hz (${cRec120}) states must be identical`);
 });
 
 test('11. Pure computePhysicalDiffusivities does not mutate soluteSpec', () => {
@@ -230,5 +295,91 @@ test('12. EN and CZ translation dictionaries & help topics have full key parity'
   for (const [topicId, topic] of Object.entries(HELP_TOPICS)) {
     assert.ok(topic.en && topic.en.title && topic.en.body && topic.en.impact, `Missing EN help for ${topicId}`);
     assert.ok(topic.cz && topic.cz.title && topic.cz.body && topic.cz.impact, `Missing CZ help for ${topicId}`);
+  }
+});
+
+test('13. Overton permeability scaling: K=0.5 -> 8.0 increases steady-state flux by 16x (< 2% error)', () => {
+  const results = {};
+  for (const K of [0.15, 0.5, 1.0, 3.05, 8.0, 15.0]) {
+    const r = measureConstantBoundary(K, 'popc');
+    results[K] = r;
+    const relErrP = Math.abs(r.P_num - r.P_ana) / r.P_ana * 100;
+    assert.ok(relErrP < 2.0, `K=${K}: P_num=${r.P_num} diverged from Overton P=${r.P_ana} by ${relErrP.toFixed(3)}%`);
+  }
+
+  const ratio = results[8.0].P_num / results[0.5].P_num;
+  assert.ok(Math.abs(ratio - 16.0) / 16.0 < 0.02, `Expected J(K=8)/J(K=0.5) = 16.0 +/- 2%, got ${ratio.toFixed(4)}`);
+});
+
+test('14. Crank bilayer lag time matches d^2/(6*D_mem) (< 3% error) across phases, thicknesses, and K', () => {
+  const cases = [
+    { K: 0.15, lipid: 'popc', d: 3.9 },
+    { K: 3.05, lipid: 'popc', d: 3.9 },
+    { K: 8.00, lipid: 'popc', d: 3.9 },
+    { K: 3.05, lipid: 'popc', d: 2.5 },
+    { K: 3.05, lipid: 'popc', d: 6.0 },
+    { K: 3.05, lipid: 'dppc_gel', d: 4.8 }
+  ];
+
+  const popcLags = [];
+  for (const c of cases) {
+    const r = measureConstantBoundary(c.K, c.lipid, c.d);
+    const relErrTau = Math.abs(r.tau_num - r.tau_ana) / r.tau_ana * 100;
+    assert.ok(relErrTau < 3.0, `${c.lipid} d=${c.d}nm K=${c.K}: tau_num=${(r.tau_num * 1e6).toFixed(2)}us vs Crank ${(r.tau_ana * 1e6).toFixed(2)}us (${relErrTau.toFixed(2)}%)`);
+    if (c.lipid === 'popc' && c.d === 3.9) popcLags.push(r.tau_num);
+  }
+
+  // Lag time must be independent of K (< 0.5% spread across K = 0.15, 3.05, 8.0)
+  const spreadPct = (Math.max(...popcLags) - Math.min(...popcLags)) / popcLags[0] * 100;
+  assert.ok(spreadPct < 0.5, `Crank lag time should be independent of K, got ${spreadPct.toFixed(3)}% spread`);
+});
+
+test('15. Closed-box PDE agrees with exact Crank/Carslaw-Jaeger analytical solution & lipophilic beats hydrophilic', () => {
+  const sim = new PhysicsEngine(160, 20);
+  sim.applyScenario('lab_popc_dilute');
+
+  for (const tUs of [100, 200, 500, 1000]) {
+    sim.advanceTo(tUs * 1e-6);
+    const fh = sim.fluxHistory[sim.fluxHistory.length - 1];
+    const anaA = sim.getAnalyticalReceiverAt('A', sim.time);
+    const anaB = sim.getAnalyticalReceiverAt('B', sim.time);
+
+    const errA = Math.abs(fh.concA - anaA.conc) / anaA.conc * 100;
+    assert.ok(errA < 1.0, `At t=${tUs}us, Solute A num=${fh.concA} vs ana=${anaA.conc} (${errA.toFixed(2)}%)`);
+    if (tUs >= 200) {
+      const errB = Math.abs(fh.concB - anaB.conc) / anaB.conc * 100;
+      assert.ok(errB < 1.0, `At t=${tUs}us, Solute B num=${fh.concB} vs ana=${anaB.conc} (${errB.toFixed(2)}%)`);
+    }
+    assert.ok(fh.concA > fh.concB * 10, `Lipophilic Ibuprofen (${fh.concA}) must permeate much faster than hydrophilic Caffeine (${fh.concB})`);
+  }
+});
+
+test('16. Playback speed invariance across all 5 rates (10 us/s to 100 ms/s) with crystallization & chi_AB', () => {
+  const Ttarget = 3e-4;
+  let refA = null;
+  let refB = null;
+
+  for (const sp of SPEED_PRESETS) {
+    const sim = new PhysicsEngine(160, 20);
+    sim.params.regime = 'crystallization';
+    sim.params.interactAB = 0.25;
+    sim.params.speedMultiplier = sp.rate;
+    sim.resetFields();
+
+    const totalReal = Ttarget / sp.rate;
+    const dtCall = Math.min(1 / 30, totalReal);
+    const nCalls = Math.round(totalReal / dtCall);
+    for (let i = 0; i < nCalls; i++) sim.step(dtCall);
+
+    const fh = sim.fluxHistory[sim.fluxHistory.length - 1];
+    if (refA === null) {
+      refA = fh.concA;
+      refB = fh.concB;
+    } else {
+      const diffA = Math.abs(fh.concA - refA) / refA * 100;
+      const diffB = Math.abs(fh.concB - refB) / refB * 100;
+      assert.ok(diffA < 0.01, `Rate ${sp.label}: C_rec_A deviated by ${diffA.toFixed(6)}%`);
+      assert.ok(diffB < 0.01, `Rate ${sp.label}: C_rec_B deviated by ${diffB.toFixed(6)}%`);
+    }
   }
 });
