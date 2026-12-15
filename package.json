@@ -1,0 +1,41 @@
+{
+  "name": "2d-permeability-simulator",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Interactive web-based 2D membrane permeability, dual-solute diffusion, and crystallization kinetics simulator for biophysics and biopharmaceutics education.",
+  "homepage": "https://chemdatalab.github.io/2D-permeability-simulator/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chemdatalab/2D-permeability-simulator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/chemdatalab/2D-permeability-simulator/issues"
+  },
+  "author": "Kateřina Storchmannová",
+  "contributors": [
+    "Kateřina Storchmannová",
+    "Yevgen Yurenko",
+    "Václav Bazgier",
+    "Jindřich Lněnička <jindrich.lnenicka@upol.cz>",
+    "Karel Berka <karel.berka@upol.cz>"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/physics.test.js",
+    "lint:syntax": "node scripts/check-syntax.js"
+  },
+  "keywords": [
+    "membrane-permeability",
+    "diffusion",
+    "biophysics",
+    "biopharmaceutics",
+    "education",
+    "open-educational-resources",
+    "jose",
+    "simulation"
+  ]
+}

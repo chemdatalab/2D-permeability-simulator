@@ -28,18 +28,18 @@ Membrane permeation is often taught as an algebraic formula ($P = K \cdot D / d$
 ### Part 1: Isolating the Fundamentals — Partitioning ($K$) vs. Diffusion ($D$)
 
 - **Q1.1 (Partition Ratio $K_{\text{obs}}$):**  
-  *Expected Values:*
-  - *Hydrophilic Ion ($K = 0.05$):* $K_{\text{obs}} \approx 0.03 - 0.08$ (only 2–5 particles enter the lipid phase out of 50).
-  - *Lipophilic Steroid ($K = 15.0$):* $K_{\text{obs}} \approx 12.0 - 18.0$ (over 45 particles accumulate in the lipid phase).
+  *Expected Values ($N = 160$ particles total):*
+  - *Polar Ion ($K = 0.05$):* $K_{\text{obs}} \approx 0.03 - 0.08$ (~7–10 particles enter the lipid phase out of 160).
+  - *Lipophilic Steroid ($K = 15.00$):* $K_{\text{obs}} \approx 12.0 - 19.0$ (~150 particles accumulate in the lipid phase out of 160).
 - **Q1.2 (Thermodynamic Equilibrium from Kinetics):**  
-  *Expected Student Response:* Individual particles move completely at random due to thermal Brownian kicks. However, the probability of crossing the interface is asymmetric: particles enter the preferred lipophilic phase easily ($P_{\text{enter}} \propto \sqrt{K}$), while leaving the lipophilic phase has a lower probability ($P_{\text{exit}} \propto 1/\sqrt{K}$). At dynamic equilibrium, the rate of forward crossings equals the rate of reverse crossings, maintaining a stable ratio $N_{\text{lipid}} / N_{\text{water}} = K$ without requiring any active directional force.
-- **Q1.3 (Diffusion in Different Viscosities):**  
-  *Expected Values (at $37^\circ\text{C}$):*
-  - *Water ($\eta = 0.69\text{ cP}$):* $D \approx 7.0 \times 10^{-6}\text{ cm}^2/\text{s}$
-  - *Olive Oil ($\eta = 40\text{ cP}$):* $D \approx 1.2 \times 10^{-7}\text{ cm}^2/\text{s}$
-  - *Lipid Core ($\eta = 90\text{ cP}$):* $D \approx 5.4 \times 10^{-8}\text{ cm}^2/\text{s}$
-- **Q1.4 (Membrane Viscosity Impact):**  
-  *Expected Student Response:* The hydrophobic interior of a lipid bilayer consists of densely packed hydrocarbon acyl chains with a microviscosity comparable to thick oil or soft wax ($\eta \approx 50 - 100\text{ cP}$), compared to water ($\eta \approx 0.7 - 1.0\text{ cP}$). According to the Stokes-Einstein equation ($D = k_B T / [6 \pi \eta r_h]$), diffusivity is inversely proportional to viscosity, making intra-membrane diffusion over 100-fold slower than aqueous diffusion.
+  *Expected Student Response:* Individual particles move completely at random due to thermal Brownian kicks. However, the boundary crossing probabilities obey exact detailed balance ($p_{\text{enter}} / p_{\text{exit}} = K \cdot v_{\text{lipid}} / v_{\text{water}}$): particles enter the preferred lipophilic phase much more readily than they escape back to water. At dynamic equilibrium, the forward crossing flux equals the reverse crossing flux, maintaining a stable ratio $N_{\text{lipid}} / N_{\text{water}} = K$ without any active pumping force.
+- **Q1.3 (Diffusion in Different Transport Environments):**  
+  *Expected Values (at $37^\circ\text{C}$, $r_h = 0.43\text{ nm}$, unified with the main engine's Solute A model):*
+  - *Bulk Water ($\eta \approx 0.69\text{ cP}$):* $D_{\text{wat}} \approx 1.15 \times 10^{-5}\text{ cm}^2/\text{s}$
+  - *Olive Oil ($\eta \approx 40\text{ cP}$):* $D_{\text{oil}} \approx 1.98 \times 10^{-7}\text{ cm}^2/\text{s}$
+  - *Hydrophobic Lipid Bilayer Core (steric + acyl-chain order hindrance):* $D_{\text{mem}} \approx 3.84 \times 10^{-10}\text{ cm}^2/\text{s}$
+- **Q1.4 (Membrane Steric Hindrance Impact):**  
+  *Expected Student Response:* Bulk olive oil ($\eta \approx 40\text{ cP}$) already slows Brownian diffusion ~55-fold relative to water ($\eta \approx 0.69\text{ cP}$) via Stokes–Einstein scaling ($D \propto 1/\eta$). Inside a phospholipid bilayer core, densely packed, ordered hydrocarbon acyl chains restrict free volume even more strongly, reducing $D_{\text{mem}}$ by several additional orders of magnitude relative to bulk aqueous solution.
 
 ---
 
@@ -48,9 +48,10 @@ Membrane permeation is often taught as an algebraic formula ($P = K \cdot D / d$
 - **Q2.1 (Concentration Jump Paradox & Chemical Potential):**  
   *Expected Student Response:* The sharp concentration jump does not violate Fick's law or mass conservation. Matter flux is driven by the spatial gradient of thermodynamic chemical potential ($\mathbf{J} = -\hat{D} \nabla u$), not bare concentration. Because $u$ is continuous and smooth across the boundary ($u_{\text{water}} = u_{\text{membrane}} = C / K$), $\nabla u$ remains finite and well-behaved, resulting in continuous mass flux across the interface.
 - **Q2.2 (Table: Lipid Order and Lag Time):**  
-  *Expected Values (for Ibuprofen Solute A):*
-  - *POPC ($S = 0.60, \eta = 0.55$):* $P \approx 4.4 \times 10^{-4}\text{ cm/s}$, $\tau_{\text{lag}} \approx 20\text{ s}$
-  - *DPPC Gel ($S = 0.90, \eta = 0.15$):* $P \approx 3.3 \times 10^{-5}\text{ cm/s}$, $\tau_{\text{lag}} \approx 270\text{ s}$
+  *Expected Values (for Ibuprofen Solute A, $K = 3.05, r_h = 0.43\text{ nm}$):*
+  - *POPC Fluid ($37^\circ\text{C}, d = 3.9\text{ nm}, S = 0.60, \eta = 0.55$):* $P_{\text{eff}} = 3.00 \times 10^{-3}\text{ cm/s}$, bilayer $\tau_{\text{lag}} = 66\,\mu\text{s}$
+  - *DPPC Gel ($25^\circ\text{C}, d = 4.8\text{ nm}, S = 0.90, \eta = 0.15$):* $P_{\text{eff}} = 2.58 \times 10^{-4}\text{ cm/s}$, bilayer $\tau_{\text{lag}} = 944\,\mu\text{s}$ (**~14× longer lag time** and **~12× lower permeability**)
+  - *Teaching Note on Timescales:* Remind students that $\tau_{\text{lag}} = d^2 / (6 D_{\text{mem}})$ for a single 4–5 nm phospholipid bilayer is naturally sub-millisecond ($\mu\text{s}$–$\text{ms}$), whereas macroscopic multi-layer barriers (e.g., 10–20 $\mu\text{m}$ *stratum corneum*) scale with $d^2$ to seconds or minutes. The 2D chamber simulation clock $t$ represents macroscopic donor–receiver reservoir equilibration.
 - **Q2.3 (Lag Time in Rigid Membranes):**  
   *Expected Student Response:* In rigid, highly ordered gel phases ($S \to 0.90$), lipid acyl chains are tightly packed with minimal free volume. This reduces intra-membrane diffusion $D_{\text{mem}}$ by an order of magnitude. Because permeation lag time scales inversely with diffusivity ($\tau_{\text{lag}} = d^2 / [6 D_{\text{mem}}]$), molecules take much longer to establish a linear steady-state gradient across the bilayer (e.g., in the skin's *stratum corneum* compared to fluid intestinal mucosal membranes).
 
@@ -70,7 +71,7 @@ Membrane permeation is often taught as an algebraic formula ($P = K \cdot D / d$
 ### Part 4: Dual-Solute Interactions & Excipient Co-Transport ($\chi_{AB}$)
 
 - **Q4.1 (Steric Crowding $\chi_{AB} > 0$):**  
-  *Expected Student Response:* A high concentration of Solute B occupies local volume in the aqueous boundary layers and membrane interface, creating steric hindrance that reduces the effective diffusion coefficient and permeation rate of Solute A ($D_{A, \text{eff}} = D_A / [1 + 0.25 \chi_{AB} C_B]$).
+  *Expected Student Response:* A high concentration of Solute B occupies local volume in the aqueous boundary layers and membrane interface, creating steric hindrance that reduces the effective diffusion coefficient and permeation rate of Solute A ($D_{A, \text{eff}} = D_A / [1 + 0.45 \chi_{AB} C_B]$).
 - **Q4.2 (Permeation Enhancers $\chi_{AB} < 0$):**  
   *Expected Student Response:* Attractive interactions or co-solvents (such as transdermal penetration enhancers or micellar carriers) reduce interfacial resistance and facilitate the partitioning and mobility of the drug across the barrier, accelerating overall delivery.
 

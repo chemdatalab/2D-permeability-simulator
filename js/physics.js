@@ -6,7 +6,9 @@
  * Strictly guarantees mass conservation across closed boundary domains via finite-volume flux updates.
  */
 
-class PhysicsEngine {
+import { cloneDefaultParams, LAB_SCENARIOS } from './presets.js';
+
+export class PhysicsEngine {
   constructor(nx = 160, ny = 50) {
     this.nx = nx;
     this.ny = ny;
@@ -14,88 +16,32 @@ class PhysicsEngine {
     this.dy = 1.0;
 
     // Simulation state arrays for Solute A (Blue)
-    this.C_A = new Float32Array(nx * ny);             // Free dissolved concentration C_free_A (mM)
-    this.C_precip_A = new Float32Array(nx * ny);      // Crystalline precipitate concentration C_precip_A (mM)
-    this.Cnext_A = new Float32Array(nx * ny);
-    this.u_A = new Float32Array(nx * ny);             // Chemical potential u_A
-    this.unext_A = new Float32Array(nx * ny);
+    this.C_A = new Float32Array(nx * ny);        // Free dissolved concentration C_free_A (mM)
+    this.C_precip_A = new Float32Array(nx * ny); // Crystalline precipitate concentration C_precip_A (mM)
+    this.u_A = new Float32Array(nx * ny);        // Chemical potential u_A = C_free_A / K_cell
     this.Dmap_A = new Float32Array(nx * ny);
 
     // Simulation state arrays for Solute B (Red)
-    this.C_B = new Float32Array(nx * ny);             // Free dissolved concentration C_free_B (mM)
-    this.C_precip_B = new Float32Array(nx * ny);      // Crystalline precipitate concentration C_precip_B (mM)
-    this.Cnext_B = new Float32Array(nx * ny);
-    this.u_B = new Float32Array(nx * ny);             // Chemical potential u_B
-    this.unext_B = new Float32Array(nx * ny);
+    this.C_B = new Float32Array(nx * ny);        // Free dissolved concentration C_free_B (mM)
+    this.C_precip_B = new Float32Array(nx * ny); // Crystalline precipitate concentration C_precip_B (mM)
+    this.u_B = new Float32Array(nx * ny);        // Chemical potential u_B = C_free_B / K_cell
     this.Dmap_B = new Float32Array(nx * ny);
 
-    // Separate Fixed Source / Sink masks (-1: regular, 0: fixed source, 1: fixed sink)
+    // Persistent Source / Sink masks (-1: regular, 0: fixed source, 1: fixed sink)
     this.mask_A = new Int8Array(nx * ny).fill(-1);
     this.mask_B = new Int8Array(nx * ny).fill(-1);
     this.mask = this.mask_A; // Backward compatibility alias
 
     // Active visualization view filter: 'both' | 'A' | 'B'
     this.viewSolute = 'both';
+    this.currentScenario = 'default';
 
-    // Physics parameters & Solute Specs
-    this.params = {
-      regime: 'crystallization', // 'infinite_dilution' | 'crystallization'
-      lipidPreset: 'popc',       // 'popc', 'popc_chol', 'dppc_gel', 'ecoli', 'sphingomyelin'
-      tempC: 37.0,               // 37°C Human Body Temperature
-      order: 0.60,               // POPC Lipid Order S
-      fluidity: 0.55,            // POPC Membrane Fluidity
-      thicknessNm: 3.9,          // Hydrophobic Core Thickness (3.9 nm)
-      hasChannel: false,         // Transmembrane pore channel
-      speedMultiplier: 1.0,
-
-      // Cross-Solute Interaction (-1.0: Attraction/Co-transport, 0.0: Independent, +1.0: Crowding/Repulsion)
-      interactAB: 0.25,
-
-      // Solute A Parameters (Default: Lipophilic Ibuprofen, Blue)
-      soluteA: {
-        id: 'A',
-        name: 'Ibuprofen',
-        partitionK: 3.05,
-        initialConc: 1.5,
-        dBase25C: 2.30,
-        soluteShape: 'disc',
-        aspectRatio: 2.4,
-        mwDa: 206,
-        radiusNm: 0.45,
-        manualRadiusOverride: false,
-        hydration: 0.20,         // Solute-Water Interaction (low hydration)
-        membraneAffinity: 0.85,  // Solute-Membrane Interaction (high hydrophobic affinity)
-        solubilityLimit: 1.20,   // Saturation Concentration C_sat in mM
-        crystRate: 0.15,         // Crystallization rate constant k_cryst (s^-1)
-        dissolRate: 0.03,        // Dissolution rate constant k_dissol (s^-1)
-        foulingFactor: 0.60,     // Surface fouling resistance factor r_cake
-        color: '#0077ff'         // Blue theme
-      },
-
-      // Solute B Parameters (Default: Hydrophilic Caffeine/Glucose, Red)
-      soluteB: {
-        id: 'B',
-        name: 'Caffeine',
-        partitionK: 0.15,
-        initialConc: 1.0,
-        dBase25C: 2.10,
-        soluteShape: 'sphere',
-        aspectRatio: 1.0,
-        mwDa: 194,
-        radiusNm: 0.38,
-        manualRadiusOverride: false,
-        hydration: 0.65,         // Solute-Water Interaction (high solvation shell)
-        membraneAffinity: 0.15,  // Solute-Membrane Interaction (low partition)
-        solubilityLimit: 0.60,   // Saturation Concentration C_sat in mM
-        crystRate: 0.12,         // Crystallization rate constant k_cryst (s^-1)
-        dissolRate: 0.04,        // Dissolution rate constant k_dissol (s^-1)
-        foulingFactor: 0.40,     // Surface fouling resistance factor r_cake
-        color: '#ff3344'         // Red theme
-      }
-    };
+    // Clean deterministic parameter state
+    this.params = cloneDefaultParams();
+    this.params.soluteA.radiusNm = this.computeHydrodynamicRadius(this.params.soluteA);
+    this.params.soluteB.radiusNm = this.computeHydrodynamicRadius(this.params.soluteB);
 
     this.time = 0;
-    this.dt = 0.12;
     this._sweepFlip = false;
 
     // Membrane spatial boundaries (in grid units)
@@ -104,7 +50,7 @@ class PhysicsEngine {
 
     // Particles simulation array
     this.particles = [];
-    this.maxParticles = 2400;
+    this.maxParticles = 2000;
 
     // Historical tracking metrics (decimated so t=0 is always preserved)
     this.timeHistory = [];
@@ -112,7 +58,7 @@ class PhysicsEngine {
     this.historySampleInterval = 0.15;
 
     this.initGrid();
-    this.resetScenario('default');
+    this.resetFields();
   }
 
   // Backward compatibility getters
@@ -125,21 +71,37 @@ class PhysicsEngine {
     this.rebuildDiffusionMap();
   }
 
+  getChannelBounds() {
+    const yStart = Math.floor(this.ny * 0.42);
+    const yEnd = Math.floor(this.ny * 0.58);
+    const areaFraction = (yEnd - yStart + 1) / this.ny;
+    return { yStart, yEnd, areaFraction };
+  }
+
+  getPoreCutoff(rh) {
+    return rh > 1.8 ? 0.15 : (rh > 1.2 ? 0.50 : 0.85);
+  }
+
   getTemperatureFactor(tempOverrideC) {
     const tempC = tempOverrideC !== undefined ? tempOverrideC : (this.params.tempC !== undefined ? this.params.tempC : 37.0);
     const T_kelvin = tempC + 273.15;
     return Math.exp(-2180 / T_kelvin + 2180 / 298.15);
   }
 
+  /**
+   * Perrin translational friction shape factor f_shape >= 1 for ellipsoids of revolution
+   * with axial ratio p = a / b >= 1.
+   * - Prolate (rod):  f = sqrt(p^2 - 1) / (p^(1/3) * ln(p + sqrt(p^2 - 1)))
+   * - Oblate  (disc): f = sqrt(p^2 - 1) / (p^(2/3) * atan(sqrt(p^2 - 1)))
+   */
   getPerrinShapeFactor(shape, aspectRatio) {
     const p = Math.max(1.0, aspectRatio || 1.0);
     if (shape === 'sphere' || Math.abs(p - 1.0) < 0.02) return 1.0;
+    const num = Math.sqrt(p * p - 1.0);
     if (shape === 'rod') {
-      const num = Math.sqrt(p * p - 1.0);
-      const den = Math.pow(p, 2.0 / 3.0) * Math.log(p + num);
+      const den = Math.pow(p, 1.0 / 3.0) * Math.log(p + num);
       return num / Math.max(0.001, den);
     } else if (shape === 'disc') {
-      const num = Math.sqrt(p * p - 1.0);
       const den = Math.pow(p, 2.0 / 3.0) * Math.atan(num);
       return num / Math.max(0.001, den);
     }
@@ -155,15 +117,16 @@ class PhysicsEngine {
     return Req * fShape * hydrationScale;
   }
 
-  // Unified physical diffusivity calculator used by both main engine and mini-simulators
+  /**
+   * Pure physical diffusivity calculator shared by the main 2D engine and mini-simulators.
+   * Does not mutate soluteSpec.
+   */
   computePhysicalDiffusivities(soluteSpec, tempOverrideC) {
     const { order, fluidity } = this.params;
     const baseD = soluteSpec.dBase25C || 2.30;
     const tempFactor = this.getTemperatureFactor(tempOverrideC);
 
     const rh = this.computeHydrodynamicRadius(soluteSpec);
-    soluteSpec.radiusNm = rh;
-
     const radRatio = 0.17 / Math.max(0.08, rh);
     const fShape = this.getPerrinShapeFactor(soluteSpec.soluteShape, soluteSpec.aspectRatio);
     const hydrationPenalty = 1.0 / (1.0 + 0.25 * (soluteSpec.hydration || 0));
@@ -185,41 +148,45 @@ class PhysicsEngine {
     this.memEnd = center + Math.ceil(thicknessGrid / 2);
   }
 
-  buildDiffusionMapForSolute(soluteSpec, targetDmap, precipArray, otherConcentrationArray) {
+  buildDiffusionMapForSolute(soluteSpec, targetDmap, otherConcentrationArray) {
     const { hasChannel, regime, interactAB, thicknessNm } = this.params;
     const chi = interactAB || 0.0;
     const { rh, dWaterCm2s, dMemCm2s } = this.computePhysicalDiffusivities(soluteSpec);
 
     const thicknessGrid = Math.max(1, this.memEnd - this.memStart);
-    const P = (soluteSpec.partitionK * dMemCm2s) / Math.max(1e-8, thicknessNm * 1e-7);
+    const Pbilayer = (soluteSpec.partitionK * dMemCm2s) / Math.max(1e-8, thicknessNm * 1e-7);
 
-    // Physical scaling to grid units:
-    // Aqueous mixing is rapid; membrane core diffusivity scales proportionally to physical D_mem and thickness
+    // Physical scaling to grid units
     const dWaterGrid = Math.max(0.5, Math.min(20.0, (dWaterCm2s / 1e-5) * 8.0));
-    const dMemGrid = Math.max(0.002, Math.min(dWaterGrid * 0.8, P * 3200.0 * (thicknessGrid / 25.0) / Math.max(0.05, soluteSpec.partitionK)));
+    const dMemGrid = Math.max(0.002, Math.min(dWaterGrid * 0.8, Pbilayer * 3200.0 * (thicknessGrid / 25.0) / Math.max(0.05, soluteSpec.partitionK)));
 
-    const channelYStart = Math.floor(this.ny * 0.42);
-    const channelYEnd = Math.floor(this.ny * 0.58);
+    const { yStart: channelYStart, yEnd: channelYEnd } = this.getChannelBounds();
+    const poreCutoff = this.getPoreCutoff(rh);
     const fouling = soluteSpec.foulingFactor !== undefined ? soluteSpec.foulingFactor : 0.5;
+    const wallX = Math.max(0, this.memStart - 1);
 
-    // Precompute average surface cake precipitate along donor interface (x = memStart - 1 and memStart)
     for (let y = 0; y < this.ny; y++) {
+      const rowOffset = y * this.nx;
+      const surfaceCakeAtY = (regime === 'crystallization')
+        ? (this.C_precip_A[rowOffset + wallX] + this.C_precip_A[rowOffset + this.memStart] +
+           this.C_precip_B[rowOffset + wallX] + this.C_precip_B[rowOffset + this.memStart])
+        : 0;
+
       for (let x = 0; x < this.nx; x++) {
-        const idx = y * this.nx + x;
+        const idx = rowOffset + x;
         const isMembrane = (x >= this.memStart && x < this.memEnd);
         const isChannel = hasChannel && isMembrane && (y >= channelYStart && y <= channelYEnd);
 
         let localD = dWaterGrid;
         if (isChannel) {
-          const poreCutoff = rh > 1.8 ? 0.15 : (rh > 1.2 ? 0.5 : 0.85);
           localD = dWaterGrid * poreCutoff;
         } else if (isMembrane) {
           localD = dMemGrid;
         }
 
         // Cross-solute interaction effect on local mobility:
-        // chi > 0: Steric crowding reduces diffusivity
-        // chi < 0: Co-transport / mutual attraction enhances diffusivity
+        // chi > 0: Steric crowding reduces diffusivity: D / (1 + 0.45 * chi * C_other)
+        // chi < 0: Co-transport / permeation enhancement: D * (1 + 0.45 * |chi| * min(3, C_other))
         if (otherConcentrationArray && Math.abs(chi) > 1e-4) {
           const cOther = otherConcentrationArray[idx] || 0;
           if (cOther > 0.005) {
@@ -231,14 +198,10 @@ class PhysicsEngine {
           }
         }
 
-        // Membrane Surface Fouling (Cake Resistance) if in crystallization regime
-        if (regime === 'crystallization' && precipArray && (x >= this.memStart - 2 && x <= this.memStart + 2)) {
-          const cPrecipA = this.C_precip_A[y * this.nx + Math.max(0, this.memStart - 1)] + this.C_precip_A[y * this.nx + this.memStart];
-          const cPrecipB = this.C_precip_B[y * this.nx + Math.max(0, this.memStart - 1)] + this.C_precip_B[y * this.nx + this.memStart];
-          const localCake = (precipArray === this.C_precip_A ? cPrecipA : cPrecipB) + 0.35 * (precipArray === this.C_precip_A ? cPrecipB : cPrecipA);
-          if (localCake > 0.01) {
-            localD = localD / (1.0 + fouling * localCake * 2.5);
-          }
+        // Membrane Surface Fouling (Cake Layer Resistance):
+        // D_eff = D_base / (1 + r_cake * (C_precip_A + C_precip_B))
+        if (regime === 'crystallization' && surfaceCakeAtY > 0.01 && (x >= this.memStart - 2 && x <= this.memStart + 2)) {
+          localD = localD / (1.0 + fouling * surfaceCakeAtY);
         }
 
         targetDmap[idx] = localD;
@@ -247,8 +210,8 @@ class PhysicsEngine {
   }
 
   rebuildDiffusionMap() {
-    this.buildDiffusionMapForSolute(this.params.soluteA, this.Dmap_A, this.C_precip_A, this.C_B);
-    this.buildDiffusionMapForSolute(this.params.soluteB, this.Dmap_B, this.C_precip_B, this.C_A);
+    this.buildDiffusionMapForSolute(this.params.soluteA, this.Dmap_A, this.C_B);
+    this.buildDiffusionMapForSolute(this.params.soluteB, this.Dmap_B, this.C_A);
   }
 
   recalculateDiffusivity() {
@@ -258,9 +221,8 @@ class PhysicsEngine {
   getCellK(x, y, K) {
     const isMembrane = (x >= this.memStart && x < this.memEnd);
     if (!isMembrane) return 1.0;
-    const channelYStart = Math.floor(this.ny * 0.42);
-    const channelYEnd = Math.floor(this.ny * 0.58);
-    const isChannel = this.params.hasChannel && (y >= channelYStart && y <= channelYEnd);
+    const { yStart, yEnd } = this.getChannelBounds();
+    const isChannel = this.params.hasChannel && (y >= yStart && y <= yEnd);
     return isChannel ? 1.0 : Math.max(0.01, K);
   }
 
@@ -279,6 +241,10 @@ class PhysicsEngine {
     }
   }
 
+  /**
+   * Mass-conserving update: preserves local concentration C and recomputes u = C / K_cell.
+   * Used when partitionK, thicknessNm, or hasChannel changes on the fly.
+   */
   updatePotentialFromConcentration() {
     const KA = Math.max(0.01, this.params.soluteA.partitionK);
     const KB = Math.max(0.01, this.params.soluteB.partitionK);
@@ -294,7 +260,38 @@ class PhysicsEngine {
     }
   }
 
-  resetScenario(preset = 'default') {
+  /**
+   * Deterministically applies a named scenario from a clean default state
+   * (zero state leakage across preset switches).
+   */
+  applyScenario(scenarioId = 'default') {
+    const scenario = LAB_SCENARIOS[scenarioId] || LAB_SCENARIOS.default;
+    const fresh = cloneDefaultParams();
+    const ov = scenario.overrides || {};
+
+    for (const [key, val] of Object.entries(ov)) {
+      if (key === 'soluteA' && val && typeof val === 'object') {
+        Object.assign(fresh.soluteA, val);
+      } else if (key === 'soluteB' && val && typeof val === 'object') {
+        Object.assign(fresh.soluteB, val);
+      } else {
+        fresh[key] = val;
+      }
+    }
+
+    fresh.soluteA.radiusNm = this.computeHydrodynamicRadius(fresh.soluteA);
+    fresh.soluteB.radiusNm = this.computeHydrodynamicRadius(fresh.soluteB);
+
+    this.params = fresh;
+    this.currentScenario = LAB_SCENARIOS[scenarioId] ? scenarioId : 'default';
+    this.resetFields();
+  }
+
+  /**
+   * Resets time, spatial concentration fields, precipitates, masks, and history
+   * while preserving the user's current slider/parameter settings.
+   */
+  resetFields() {
     this.time = 0;
     this.timeHistory = [];
     this.fluxHistory = [];
@@ -311,30 +308,12 @@ class PhysicsEngine {
     this.mask_A.fill(-1);
     this.mask_B.fill(-1);
 
-    if (preset === 'lipophilic') {
-      this.params.soluteA.partitionK = 3.5;
-      this.params.soluteB.partitionK = 0.2;
-    } else if (preset === 'hydrophilic') {
-      this.params.soluteA.partitionK = 0.15;
-      this.params.soluteB.partitionK = 0.10;
-    } else if (preset === 'ordered_gel') {
-      this.params.lipidPreset = 'dppc_gel';
-      this.params.order = 0.90;
-      this.params.fluidity = 0.15;
-    } else if (preset === 'fluid_disordered') {
-      this.params.lipidPreset = 'popc';
-      this.params.order = 0.20;
-      this.params.fluidity = 0.85;
-    } else if (preset === 'transmembrane_channel') {
-      this.params.hasChannel = true;
-    }
-
     const c0A = this.params.soluteA.initialConc !== undefined ? this.params.soluteA.initialConc : 1.5;
     const c0B = this.params.soluteB.initialConc !== undefined ? this.params.soluteB.initialConc : 1.0;
 
     this.updateMembraneGeometry();
 
-    // Initialize donor compartment with Solute A and Solute B
+    // Initialize donor compartment uniformly with Solute A and Solute B
     for (let y = 0; y < this.ny; y++) {
       for (let x = 0; x < this.memStart; x++) {
         const idx = y * this.nx + x;
@@ -350,31 +329,39 @@ class PhysicsEngine {
     this.initParticles();
   }
 
+  /**
+   * Backward-compatible entry point:
+   * - If called with a non-default preset name, applies that scenario cleanly (no state leakage).
+   * - If called with 'default' or no argument, resets fields while preserving manually edited params.
+   */
+  resetScenario(preset) {
+    if (preset && preset !== 'default' && LAB_SCENARIOS[preset]) {
+      this.applyScenario(preset);
+    } else {
+      this.resetFields();
+    }
+  }
+
   initParticles() {
     this.particles = [];
     this.syncParticlePopulationWithConcentration();
   }
 
   /**
-   * Strictly Mass-Conserving Finite-Volume Fickian Substep with Symmetric Alternating Sweeps.
-   * For each cell i, mass change is dC_i = dt_sub * sum_j D_face * (u_j - u_i),
-   * and chemical potential is updated as u_i = C_i / K_i.
-   * Because flux across face (i, j) is antisymmetric (J_ij = -J_ji), total mass sum(C_i) is conserved to machine precision.
+   * Strictly Mass-Conserving Finite-Volume Fickian Substep with Alternating Sweeps.
+   * For each adjacent cell pair (i, j), pairwise implicit exchange computes antisymmetric mass flux dM
+   * so sum(C_i) is conserved to floating-point precision.
    */
-  solveFickSubstep(CGrid, uGrid, DmapGrid, K, maskGrid, otherUGrid, dtSub, reverseSweep = false) {
+  solveFickSubstep(CGrid, uGrid, DmapGrid, K, srcU, maskGrid, otherUGrid, dtSub, reverseSweep = false) {
     const nx = this.nx;
     const ny = this.ny;
     const chi = this.params.interactAB || 0.0;
-    const channelYStart = Math.floor(ny * 0.42);
-    const channelYEnd = Math.floor(ny * 0.58);
+    const { yStart: channelYStart, yEnd: channelYEnd } = this.getChannelBounds();
     const hasChannel = this.params.hasChannel;
     const memStart = this.memStart;
     const memEnd = this.memEnd;
     const kVal = Math.max(0.01, K);
     const hasCross = (otherUGrid && Math.abs(chi) > 1e-4);
-    const srcU = (K === this.params.soluteB.partitionK)
-      ? (this.params.soluteB.initialConc || 1.5)
-      : (this.params.soluteA.initialConc || 1.5);
 
     const yStart = reverseSweep ? ny - 1 : 0;
     const yEnd = reverseSweep ? -1 : ny;
@@ -384,7 +371,7 @@ class PhysicsEngine {
     const xEnd = reverseSweep ? -1 : nx;
     const xStep = reverseSweep ? -1 : 1;
 
-    // 1. Horizontal faces (x <-> x + 1): strictly mass-conserving pairwise implicit exchange
+    // 1. Horizontal faces (x <-> x + 1)
     for (let y = yStart; y !== yEnd; y += yStep) {
       const inChannelY = hasChannel && (y >= channelYStart && y <= channelYEnd);
       for (let x = reverseSweep ? nx - 2 : 0; reverseSweep ? (x >= 0) : (x < nx - 1); x += xStep) {
@@ -412,7 +399,6 @@ class PhysicsEngine {
         const denom = 1.0 + dtSub * Dface * (1.0 / kL + 1.0 / kR);
         let dM = (dtSub * Dface * drivingForce) / denom;
 
-        // Clamp dM so neither cell goes negative
         if (dM > 0) {
           dM = Math.min(dM, 0.99 * CGrid[idxR]);
         } else if (dM < 0) {
@@ -430,7 +416,7 @@ class PhysicsEngine {
       }
     }
 
-    // 2. Vertical faces (y <-> y + 1): strictly mass-conserving pairwise implicit exchange
+    // 2. Vertical faces (y <-> y + 1)
     for (let y = reverseSweep ? ny - 2 : 0; reverseSweep ? (y >= 0) : (y < ny - 1); y += yStep) {
       const inChanA = hasChannel && (y >= channelYStart && y <= channelYEnd);
       const inChanB = hasChannel && ((y + 1) >= channelYStart && (y + 1) <= channelYEnd);
@@ -500,16 +486,12 @@ class PhysicsEngine {
   /**
    * Kinetics of aqueous precipitation / crystallization, redissolution, and interfacial cake deposition.
    * Strictly conserves total mass (C_free + C_precip = const).
-   * - Solubility limit C_sat applies in aqueous chambers (inside the hydrophobic membrane core, saturation scales by K * C_sat).
-   * - Suspended micro-crystals in the donor chamber slowly drift/sediment toward the donor-membrane wall (x = memStart - 1),
-   *   building a realistic physical cake layer over time.
    */
   applyCrystallizationKinetics(dt) {
     const nx = this.nx;
     const ny = this.ny;
 
     if (this.params.regime !== 'crystallization') {
-      // If switching back to infinite dilution, return any precipitated crystals back to dissolved monomer so mass is conserved!
       for (let i = 0; i < nx * ny; i++) {
         if (this.C_precip_A[i] > 0) {
           this.C_A[i] += this.C_precip_A[i];
@@ -545,11 +527,9 @@ class PhysicsEngine {
         const kCellA = this.getCellK(x, y, KA);
         const kCellB = this.getCellK(x, y, KB);
 
-        // Local thermodynamic saturation threshold scales by kCell (so membrane interior saturation is K * C_sat)
         const localSatA = satA * kCellA;
         const localSatB = satB * kCellB;
 
-        // Solute A
         const cFreeA = this.C_A[idx];
         const cPrecipA = this.C_precip_A[idx];
         if (cFreeA > localSatA && kCrystA > 0) {
@@ -566,7 +546,6 @@ class PhysicsEngine {
           this.C_precip_A[idx] -= toDissolve;
         }
 
-        // Solute B
         const cFreeB = this.C_B[idx];
         const cPrecipB = this.C_precip_B[idx];
         if (cFreeB > localSatB && kCrystB > 0) {
@@ -585,17 +564,16 @@ class PhysicsEngine {
       }
     }
 
-    // 2. Interfacial convective / phoretic drift of suspended donor crystals toward the membrane wall (cake layer buildup)
+    // 2. Interfacial drift of suspended donor crystals toward the membrane wall (cake layer buildup)
     const driftRateA = Math.min(0.35, 0.06 * (sA.foulingFactor !== undefined ? sA.foulingFactor : 0.6) * dt);
     const driftRateB = Math.min(0.35, 0.06 * (sB.foulingFactor !== undefined ? sB.foulingFactor : 0.4) * dt);
     const wallX = Math.max(0, this.memStart - 1);
 
     if (driftRateA > 1e-6 || driftRateB > 1e-6) {
       for (let y = 0; y < ny; y++) {
-        // Sweep from wallX - 1 down to 0 so mass shifts rightwards toward wallX without loss
         for (let x = wallX - 1; x >= 0; x--) {
           const idx = y * nx + x;
-          const idxRight = y * nx + (x + 1);
+          const idxRight = idx + 1;
 
           if (driftRateA > 0 && this.C_precip_A[idx] > 1e-5) {
             const moveA = this.C_precip_A[idx] * driftRateA;
@@ -614,21 +592,28 @@ class PhysicsEngine {
     this.updatePotentialFromConcentration();
   }
 
-  step(userSubsteps = 2) {
+  /**
+   * Advances the simulation by real elapsed seconds `dtReal` scaled by `speedMultiplier`.
+   * Frame-rate independent across 60 Hz / 120 Hz / 144 Hz displays.
+   */
+  step(dtReal = 1 / 30) {
+    const safeDtReal = Math.max(1e-4, Math.min(0.1, dtReal));
     const speed = Math.max(0.1, this.params.speedMultiplier);
-    const dtFrame = (1 / 30.0) * speed;
+    const dtFrame = safeDtReal * speed;
 
-    // Scale substeps and per-substep timestep proportionally so physical time and diffusion progress stay 1:1 across all speed multipliers
-    const numSubsteps = Math.min(160, Math.max(12, Math.ceil(12 * Math.sqrt(speed))));
+    // Scale substeps proportionally so physical time and diffusion accuracy stay consistent across rates
+    const numSubsteps = Math.min(160, Math.max(10, Math.ceil(12 * Math.sqrt(Math.max(0.25, dtFrame * 30)))));
     const dtSub = (dtFrame * 0.45) / numSubsteps;
 
     const KA = this.params.soluteA.partitionK;
     const KB = this.params.soluteB.partitionK;
+    const srcUA = this.params.soluteA.initialConc || 1.5;
+    const srcUB = this.params.soluteB.initialConc || 1.0;
 
     for (let s = 0; s < numSubsteps; s++) {
       const rev = ((s + (this._sweepFlip ? 1 : 0)) % 2 === 1);
-      this.solveFickSubstep(this.C_A, this.u_A, this.Dmap_A, KA, this.mask_A, this.u_B, dtSub, rev);
-      this.solveFickSubstep(this.C_B, this.u_B, this.Dmap_B, KB, this.mask_B, this.u_A, dtSub, rev);
+      this.solveFickSubstep(this.C_A, this.u_A, this.Dmap_A, KA, srcUA, this.mask_A, this.u_B, dtSub, rev);
+      this.solveFickSubstep(this.C_B, this.u_B, this.Dmap_B, KB, srcUB, this.mask_B, this.u_A, dtSub, rev);
     }
     this._sweepFlip = !this._sweepFlip;
 
@@ -639,7 +624,7 @@ class PhysicsEngine {
       this.applyCrystallizationKinetics(dtCryst);
     }
 
-    this.rebuildDiffusionMap(); // Updates local diffusion with cross-interaction and cake resistance
+    this.rebuildDiffusionMap();
     this.updateParticles(Math.min(0.25, dtFrame));
     this.time += dtFrame;
     this.recordFluxMetrics(false);
@@ -649,11 +634,9 @@ class PhysicsEngine {
     const { order, fluidity, hasChannel, interactAB } = this.params;
     const nx = this.nx;
     const ny = this.ny;
+    const { yStart: channelYStart, yEnd: channelYEnd } = this.getChannelBounds();
 
-    const channelYStart = Math.floor(ny * 0.42);
-    const channelYEnd = Math.floor(ny * 0.58);
-
-    for (let p of this.particles) {
+    for (const p of this.particles) {
       if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
 
       const spec = (p.type === 'B') ? this.params.soluteB : this.params.soluteA;
@@ -664,12 +647,13 @@ class PhysicsEngine {
       const isMembrane = (gx >= this.memStart && gx < this.memEnd);
       const isChannel = hasChannel && isMembrane && (gy >= channelYStart && gy <= channelYEnd);
 
-      const radRatio = 0.70 / Math.max(0.10, spec.radiusNm || 0.70);
+      const rh = this.computeHydrodynamicRadius(spec);
+      const radRatio = 0.70 / Math.max(0.10, rh);
       const dWaterEff = (spec.dBase25C || 1.0) * radRatio;
 
       let dLocal = dWaterEff;
       if (isChannel) {
-        dLocal = dWaterEff * 0.85;
+        dLocal = dWaterEff * this.getPoreCutoff(rh);
       } else if (isMembrane) {
         const orderFactor = Math.max(0.03, 1.0 - 0.82 * order);
         dLocal = dWaterEff * 0.05 * fluidity * orderFactor * (0.5 + (spec.membraneAffinity || 0.5));
@@ -685,7 +669,6 @@ class PhysicsEngine {
         dx *= (1.0 - 0.7 * order);
       }
 
-      // Solute-solute interaction force nudge
       if (Math.abs(interactAB) > 1e-3) {
         const otherC = (p.type === 'B') ? this.C_A[gy * nx + gx] : this.C_B[gy * nx + gx];
         if (otherC > 0.1) {
@@ -725,8 +708,7 @@ class PhysicsEngine {
 
     const particlesA = this.particles.filter(p => p.type === 'A');
     const particlesB = this.particles.filter(p => p.type === 'B');
-
-    const halfMax = Math.floor((this.maxParticles || 2400) / 2);
+    const halfMax = Math.floor((this.maxParticles || 2000) / 2);
 
     this.syncSingleSoluteParticles(c1D_A, particlesA, 'A', '#0077ff', halfMax);
     this.syncSingleSoluteParticles(c1D_B, particlesB, 'B', '#ff3344', halfMax);
@@ -737,12 +719,12 @@ class PhysicsEngine {
     const ny = this.ny;
 
     const colParticles = Array.from({ length: nx }, () => []);
-    for (let p of currentParticles) {
+    for (const p of currentParticles) {
       const gx = Math.max(0, Math.min(nx - 1, Math.floor(p.x)));
       colParticles[gx].push(p);
     }
 
-    const scaleFactor = 10.0;
+    const scaleFactor = 8.0;
 
     for (let x = 2; x < nx - 2; x++) {
       const targetInCol = Math.round(c1D[x] * scaleFactor);
@@ -751,21 +733,21 @@ class PhysicsEngine {
       if (currentInCol < targetInCol && currentParticles.length < maxAllowed) {
         const needed = Math.min(targetInCol - currentInCol, maxAllowed - currentParticles.length);
         for (let k = 0; k < needed; k++) {
-          let ry = Math.floor(Math.random() * ny);
+          const ry = Math.floor(Math.random() * ny);
           const pNew = {
-            type: type,
+            type,
             x: x + 0.1 + Math.random() * 0.8,
             y: ry + 0.1 + Math.random() * 0.8,
             angle: Math.random() * Math.PI * 2,
             rotSpeed: (Math.random() - 0.5) * 0.2,
             radius: type === 'A' ? 3.5 : 3.0,
-            color: color
+            color
           };
           this.particles.push(pNew);
           currentParticles.push(pNew);
         }
       } else if (currentInCol > targetInCol + 1) {
-        let toRemove = currentInCol - targetInCol;
+        const toRemove = currentInCol - targetInCol;
         const list = colParticles[x];
         for (let k = 0; k < toRemove && k < list.length; k++) {
           list[k]._markedForRemoval = true;
@@ -804,7 +786,6 @@ class PhysicsEngine {
       const prev = this.fluxHistory[n - 1];
       const rawFluxA = Math.max(0, (avgRightConcA - prev.concA) / actualDt);
       const rawFluxB = Math.max(0, (avgRightConcB - prev.concB) / actualDt);
-      // Exponential smoothing for clean derivative display
       instantFluxA = prev.fluxA > 0 ? (0.65 * prev.fluxA + 0.35 * rawFluxA) : rawFluxA;
       instantFluxB = prev.fluxB > 0 ? (0.65 * prev.fluxB + 0.35 * rawFluxB) : rawFluxB;
     }
@@ -817,7 +798,7 @@ class PhysicsEngine {
       fluxB: instantFluxB
     });
 
-    // Adaptive decimation: when history exceeds 400 points, keep every 2nd point (preserving t=0 and full history)
+    // Adaptive decimation: preserve t=0 and full history while keeping array <= 400 points
     if (this.timeHistory.length > 400) {
       const newTimes = [this.timeHistory[0]];
       const newFluxes = [this.fluxHistory[0]];
@@ -885,12 +866,31 @@ class PhysicsEngine {
     return sumA + sumB;
   }
 
-  calculateSingleSoluteMetrics(soluteSpec, precipGrid, freeGrid, soluteKey = 'A') {
-    const { thicknessNm, regime } = this.params;
+  formatLagTime(lagSec) {
+    if (!Number.isFinite(lagSec) || lagSec <= 0) return '0.0 ms';
+    if (lagSec < 0.001) return `${(lagSec * 1e6).toFixed(0)} µs`;
+    if (lagSec < 1) return `${(lagSec * 1000).toFixed(2)} ms`;
+    if (lagSec < 60) return `${lagSec.toFixed(1)} s`;
+    return `${(lagSec / 60).toFixed(1)} min`;
+  }
+
+  calculateSingleSoluteMetrics(soluteSpec, precipGrid, freeGrid) {
+    const { thicknessNm, regime, hasChannel } = this.params;
     const { rh, fShape, dWaterCm2s, dMemCm2s } = this.computePhysicalDiffusivities(soluteSpec);
 
     const thicknessCm = thicknessNm * 1e-7;
-    const P0 = (soluteSpec.partitionK * dMemCm2s) / thicknessCm;
+    const Pbilayer = (soluteSpec.partitionK * dMemCm2s) / thicknessCm;
+
+    // Account for parallel aqueous pore pathway when transmembrane channel is active
+    let P0 = Pbilayer;
+    let dEffectiveMem = dMemCm2s;
+    if (hasChannel) {
+      const { areaFraction } = this.getChannelBounds();
+      const dPore = dWaterCm2s * this.getPoreCutoff(rh);
+      const Ppore = (1.0 * dPore) / thicknessCm;
+      P0 = (1.0 - areaFraction) * Pbilayer + areaFraction * Ppore;
+      dEffectiveMem = (1.0 - areaFraction) * dMemCm2s + areaFraction * dPore;
+    }
 
     // Calculate total precipitated percentage
     let totalFree = 0, totalPrecip = 0;
@@ -901,17 +901,18 @@ class PhysicsEngine {
     const totalMass = totalFree + totalPrecip;
     const precipPct = totalMass > 0 ? (totalPrecip / totalMass) * 100 : 0;
 
-    // Cake fouling resistance effect on effective permeability
+    // Cake fouling resistance: P_eff = P0 / (1 + r_cake * (C_precip_A + C_precip_B)_surface)
     let cakeFactor = 1.0;
     if (regime === 'crystallization') {
-      const surfacePrecip = this.getSurfaceCakeConcentration(soluteKey);
+      const surfacePrecipTotal = this.getSurfaceCakeConcentration('both');
       const fouling = soluteSpec.foulingFactor !== undefined ? soluteSpec.foulingFactor : 0.5;
-      cakeFactor = 1.0 + fouling * surfacePrecip * 2.5;
+      cakeFactor = 1.0 + fouling * surfacePrecipTotal;
     }
     const P = P0 / cakeFactor;
+    const logK = Math.log10(Math.max(1e-6, soluteSpec.partitionK));
     const logP = Math.log10(Math.max(1e-12, P));
 
-    const lagTimePhys = (thicknessCm * thicknessCm) / Math.max(1e-18, 6 * dMemCm2s) * cakeFactor;
+    const lagTimeSec = (thicknessCm * thicknessCm) / Math.max(1e-18, 6 * dEffectiveMem) * cakeFactor;
 
     const sat = soluteSpec.solubilityLimit || 1.0;
     const supersat = (soluteSpec.initialConc || 1.0) / sat;
@@ -924,9 +925,12 @@ class PhysicsEngine {
       dMemCm2s: dMemCm2s.toExponential(2),
       P_val: P,
       P_str: P.toExponential(2),
+      logK_val: logK,
+      logK_str: `${logK >= 0 ? '+' : ''}${logK.toFixed(2)}`,
       logP_val: logP,
       logP_str: logP.toFixed(2),
-      lagTimePhys: lagTimePhys < 1 ? `${(lagTimePhys * 1000).toFixed(1)} ms` : `${lagTimePhys.toFixed(1)} s`,
+      lagTimeSec,
+      lagTimePhys: this.formatLagTime(lagTimeSec),
       solubilityLimit: sat.toFixed(2),
       supersatRatio: supersat.toFixed(2),
       precipPct: precipPct.toFixed(1)
@@ -934,8 +938,8 @@ class PhysicsEngine {
   }
 
   getCalculatedMetrics() {
-    const metricsA = this.calculateSingleSoluteMetrics(this.params.soluteA, this.C_precip_A, this.C_A, 'A');
-    const metricsB = this.calculateSingleSoluteMetrics(this.params.soluteB, this.C_precip_B, this.C_B, 'B');
+    const metricsA = this.calculateSingleSoluteMetrics(this.params.soluteA, this.C_precip_A, this.C_A);
+    const metricsB = this.calculateSingleSoluteMetrics(this.params.soluteB, this.C_precip_B, this.C_B);
 
     return {
       regime: this.params.regime,
@@ -943,10 +947,12 @@ class PhysicsEngine {
       interactAB: (this.params.interactAB || 0).toFixed(2),
       soluteA: metricsA,
       soluteB: metricsB,
-      dWater_str: `${metricsA.dWaterCm2s} cm\u00B2/s`,
-      dMem_str: `${metricsA.dMemCm2s} cm\u00B2/s`,
+      dWater_str: `${metricsA.dWaterCm2s} cm²/s`,
+      dMem_str: `${metricsA.dMemCm2s} cm²/s`,
       P_val: metricsA.P_val,
       P_str: metricsA.P_str,
+      logK_val: metricsA.logK_val,
+      logK_str: metricsA.logK_str,
       logP_val: metricsA.logP_val,
       logP_str: metricsA.logP_str,
       lagTime: metricsA.lagTimePhys
@@ -970,16 +976,16 @@ class PhysicsEngine {
             const idx = y * this.nx + x;
             const kCell = this.getCellK(x, y, K);
             if (tool === 'source') {
-              targetMask[idx] = 0; // Persistent fixed source
+              targetMask[idx] = 0;
               targetU[idx] = srcVal;
               targetC[idx] = kCell * srcVal;
             } else if (tool === 'sink') {
-              targetMask[idx] = 1; // Persistent fixed sink
+              targetMask[idx] = 1;
               targetU[idx] = 0.0;
               targetC[idx] = 0.0;
               targetP[idx] = 0.0;
             } else if (tool === 'erase') {
-              targetMask[idx] = -1; // Clear source/sink mask and local concentration
+              targetMask[idx] = -1;
               targetU[idx] = 0.0;
               targetC[idx] = 0.0;
               targetP[idx] = 0.0;
@@ -994,6 +1000,4 @@ class PhysicsEngine {
   }
 }
 
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = PhysicsEngine;
-}
+export default PhysicsEngine;

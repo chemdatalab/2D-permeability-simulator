@@ -1,89 +1,83 @@
 ---
-title: '2D-Permeability-Simulator: An Interactive Web-Based Simulator for Membrane Permeability, Dual-Solute Diffusion, and Crystallization Kinetics'
+title: '2D-Permeability-Simulator: An Interactive Web-Based Simulator for Teaching Membrane Permeability, Dual-Solute Diffusion, and Crystallization Kinetics'
 tags:
   - JavaScript
+  - open educational resources
   - biophysics
+  - biopharmaceutics
   - membrane permeability
   - Fickian diffusion
-  - chemical potential
   - crystallization kinetics
-  - biopharmaceutics
   - physical chemistry education
 authors:
+  - name: Kateřina Storchmannová
+    orcid: 0000-0003-0285-6948
+    affiliation: 1
+  - name: Yevgen Yurenko
+    orcid: 0009-0003-9252-4791
+    affiliation: 1
+  - name: Václav Bazgier
+    orcid: 0000-0003-3393-3010
+    affiliation: 1
+  - name: Jindřich Lněnička
+    orcid: 0009-0002-1411-727X
+    affiliation: 1
   - name: Karel Berka
-    orcid: 0000-0001-7004-9842
+    orcid: 0000-0001-9472-2589
+    corresponding: true
     affiliation: 1
 affiliations:
   - name: Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, 17. listopadu 1192/12, 771 46 Olomouc, Czech Republic
     index: 1
-date: 26 October 2026
+    ror: 04qxnmv42
+date: 15 December 2026
 bibliography: paper.bib
 ---
 
 # Summary
 
-Passive solute transport across biological lipid bilayer membranes is a foundational concept across biophysics, physical chemistry, and pharmaceutical sciences [@Overton1899; @Diamond1974]. In university education and research workflows, passive permeation is most frequently treated via Overton's one-dimensional solubility-diffusion equation:
+Passive solute transport across biological lipid bilayers is a core topic across biophysics, physical chemistry, and pharmaceutical sciences [@Overton1899; @Diamond1974; @Walter1986]. Introductory courses usually present passive permeation through Overton's one-dimensional solubility-diffusion equation, $P = K \cdot D_{\text{mem}} / d$, where $P$ is the membrane permeability coefficient, $K$ is the lipid-water partition coefficient, $D_{\text{mem}}$ is the intra-membrane diffusion coefficient, and $d$ is membrane thickness [@Crank1975]. Although compact, this static formulation obscures the physical mechanisms that govern real biological and pharmaceutical transport, including sharp phase-boundary concentration discontinuities, continuous chemical potential gradients, cross-solute steric crowding or co-transport, aqueous solubility ceilings ($C_{\text{sat}}$), and membrane surface fouling caused by crystal precipitation.
 
-$$P = \frac{K \cdot D_{\text{mem}}}{d}$$
-
-where $P$ is the membrane permeability coefficient, $K$ is the lipid-water partition coefficient, $D_{\text{mem}}$ is the intra-membrane diffusion coefficient, and $d$ is membrane thickness [@Crank1975].
-
-While analytically straightforward, this idealized 1D steady-state formulation fails to represent critical dynamic, multi-component, and concentration-dependent phenomena encountered in biological systems and modern pharmaceutical formulations. These non-ideal phenomena include spatial phase-boundary partition jumps, non-equilibrium chemical potential gradients, cross-solute steric crowding or co-transport, aqueous boundary layers, thermodynamic solubility ceilings ($C_{\text{sat}}$), and membrane surface fouling (*cake layer resistance* caused by crystallization).
-
-`2D-Permeability-Simulator` is an open-source, client-side, zero-install web application developed in modular modern JavaScript (ES6) and HTML5 Canvas. It provides real-time numerical simulation and interactive 2D visualization of non-steady-state dual-solute diffusion across lipid membranes, directly coupling continuous chemical potential partial differential equations (PDEs) with Flory-Huggins cross-solute interaction parameters, Stokes-Einstein hydrodynamic drag with Perrin shape factors [@Perrin1936], and non-equilibrium crystallization-dissolution kinetics.
+`2D-Permeability-Simulator` is an open-source, zero-install, browser-based educational software application and accompanying open educational resource (OER) package written in modular ES6 JavaScript and HTML5 Canvas. Designed as educational technology for interactive instruction and virtual laboratory exercises, it pairs a real-time 2D dual-solute reaction-diffusion simulator with two isolated didactic minisimulators, a guided Predict–Observe–Explain (POE) student laboratory worksheet, and a complete instructor teaching guide with solution keys and grading rubrics. Because it runs client-side in any modern web browser without installation or accounts, both instructors and students can explore non-equilibrium membrane transport immediately in lectures, flipped classrooms, or self-paced study.
 
 # Statement of Need
 
-Investigating and teaching non-equilibrium transport across heterogeneous interfaces requires bridging continuum differential equations with microscopic structural features. However, available computational tools typically exhibit one of two major limitations:
-1. **Computational Overhead & Accessibility Barriers:** Atomistic and coarse-grained molecular dynamics (MD) simulations [@Marrink1994; @Berka2016] provide atomic resolution of free-energy profiles $\Delta G(z)$ and local diffusivities $D(z)$, but require high-performance computing clusters, lengthy walltimes, and specialized software (e.g., GROMACS, NAMD), making them impractical for real-time classroom instruction or rapid hypothesis screening.
-2. **Oversimplified 1D Calculators:** Spreadsheet calculators and 1D compartmental pharmacokinetic tools are either static, proprietary closed-source solutions [@Amidon1995], or ignore 2D spatial heterogeneity, such as localized aqueous pore channels, membrane defects, or localized crystal cake deposition on the bilayer surface.
+Instructors teaching biophysics, physical chemistry, and biopharmaceutics face a pedagogical gap between overly abstract research tools and oversimplified textbook calculators:
 
-`2D-Permeability-Simulator` bridges this critical gap by providing an instant-access, real-time, interactive computational workbench that runs natively in any modern web browser without dependencies, software compilation, or server-side computation.
+1. **Barriers to Research-Grade Simulations:** Atomistic and coarse-grained molecular dynamics (MD) simulations [@Marrink1994; @Berka2016] accurately resolve free-energy profiles $\Delta G(z)$ and position-dependent diffusivities $D(z)$, but require high-performance computing clusters, command-line workflows, and hours of runtime. They are impractical for live lecture demonstrations or introductory laboratory courses.
+2. **Limitations of Static 1D Calculators:** Spreadsheet exercises and closed-source compartmental pharmacokinetic calculators [@Amidon1995] treat transport as steady-state 1D algebra. Students frequently develop persistent misconceptions—most notably the "concentration discontinuity paradox" (assuming a sharp concentration jump at the membrane interface violates Fick's law) and conflating thermodynamic partitioning ($K$) with kinetic mobility ($D$). Moreover, 1D tools rarely visualize supersaturated drug precipitation or membrane caking.
+3. **Comparison with Existing Educational Simulations and Permeability Servers:** Widely adopted open educational platforms such as PhET Interactive Simulations (*Membrane Transport* and *Diffusion*) [@Wieman2008] and the Concord Consortium's Molecular Workbench [@Xie2006] effectively introduce qualitative particle diffusion, pore size exclusion, and channel-mediated transport, but do not model quantitative lipid–water partitioning ($K$), continuous chemical potential profiles ($u = C/K$), lipid-phase ordering ($S, \eta$), dual-solute cross-interactions ($\chi_{AB}$), or drug crystallization and cake-layer resistance. Commercial virtual labs (e.g., SimBio, Labster) similarly focus on introductory biology and osmosis, while specialized academic web resources such as PerMM [@Lomize2019] and MolMeDB [@Juracka2019] serve as static lookup databases and physics-based permeability predictors rather than real-time non-equilibrium 2D teaching simulators.
 
-# Core Mathematical & Computational Architecture
+`2D-Permeability-Simulator` fills this instructional gap by bridging qualitative particle explorers and research-grade predictors, making spatial concentration profiles, chemical potential continuity, Brownian motion, and crystallization kinetics directly observable and manipulable in real time. Other educators can adopt the hosted GitHub Pages deployment immediately or host the repository locally with a single HTTP server command, and adapt the CC-BY-4.0 worksheets for courses in biopharmaceutics, pharmacokinetics, or biophysical chemistry.
 
-### 1. Coupled Chemical Potential Diffusion PDEs
-To prevent numerical gradient singularities and artificial mass accumulation at the sharp lipid-water interface ($x = x_{\text{memStart}}$ and $x = x_{\text{memEnd}}$), mass transport is solved in terms of continuous chemical potential $u(x, y, t)$ [@Fick1855]:
+# Software Functionality and Instructional Design
 
-$$\frac{\partial C_{\text{free}}(x, y, t)}{\partial t} = \nabla \cdot \left( \hat{D}(x, y) \, \nabla u(x, y, t) \right)$$
+## Computational Core and Interactive Visualization
 
-where $u(x, y, t) = C_{\text{free}}(x, y, t)$ in aqueous chambers, and $u(x, y, t) = C_{\text{free}}(x, y, t) / K$ inside the hydrophobic membrane core. At thermodynamic equilibrium across the interface, $u$ is continuous, naturally satisfying Overton's boundary partition jump:
+The simulation engine (`js/physics.js`) solves coupled non-steady-state 2D Fickian diffusion equations [@Fick1855] on a finite-volume grid using continuous chemical potential $u(x, y, t)$ ($u = C_{\text{free}}$ in water; $u = C_{\text{free}} / K$ inside the lipid core) and harmonic interface diffusivities via an alternating-sweep pairwise implicit flux-exchange solver. Because every interfacial flux is strictly antisymmetric ($J_{ij} = -J_{ji}$), total solute mass is conserved to floating-point precision across phase boundaries while naturally reproducing Overton's equilibrium jump $C_{\text{membrane}} = K \cdot C_{\text{water}}$.
 
-$$C_{\text{membrane}} = K \cdot C_{\text{water}}$$
+Solute transport parameters are grounded in physical chemistry: aqueous diffusivity incorporates molecular weight, hydration shells, Perrin ellipsoid shape factors for spheres, prolate rods, and oblate discs [@Perrin1936], and Arrhenius temperature scaling; intra-membrane diffusivity scales with lipid order parameter $S$ and membrane fluidity $\eta$, with optional parallel transport through a size-selective transmembrane aqueous pore. Users can track two solutes simultaneously (Solute A and Solute B) coupled via a cross-solute interaction parameter ($\chi_{AB}$) to explore competitive steric crowding ($\chi_{AB} > 0$) or cooperative co-transport ($\chi_{AB} < 0$). Switching from *Infinite Dilution* to *Crystallization* activates reversible nucleation when $C_{\text{free}} > C_{\text{sat}}$, rendering micro-crystals and modeling surface cake-layer resistance ($P_{\text{eff}} = P_0 / [1 + r_{\text{cake}} \bar{C}_{\text{precip}}]$). Live HiDPI 1D profiles toggle between concentration $C(x)$ (with dashed $C_{\text{sat}}$ thresholds and shaded precipitates) and continuous chemical potential $u(x) = C/K$, paired with receiver accumulation $C_{\text{rec}}(t)$ / instantaneous flux $J(t)$ plots and clean CSV exports. Software correctness is verified by an automated headless Node.js test suite (`tests/physics.test.js`, executed via `npm test` and GitHub Actions CI) checking mass conservation across regimes, Perrin friction factors, Arrhenius scaling, deterministic preset isolation, pore permeability, and translation key parity.
 
-Spatial integration is computed on a 2D staggered grid using a 2-way Gauss-Seidel relaxation solver with harmonic interface diffusivities, ensuring numerical stability and mass conservation across closed boundary walls.
+## Intentional Instructional Design
 
-### 2. Hydrodynamic Friction, Perrin Shape Factors, and Arrhenius Scaling
-Aqueous solute diffusivity is modeled via the Stokes-Einstein relation, parameterized by molecular weight ($MW$), hydration shell thickness, and Perrin ellipsoid shape factors $f_{\text{shape}}$ [@Perrin1936]:
+To manage cognitive load and dismantle common transport misconceptions, the interface incorporates progressive disclosure and focused didactic components:
 
-$$R_{\text{eq}} = 0.066 \cdot (MW)^{1/3} \quad [\text{nm}], \qquad r_h = R_{\text{eq}} \cdot f_{\text{shape}} \cdot (1 + 0.18 \cdot \text{Hydration})$$
+- **Classroom vs. Expert Modes & Bilingual Support:** A header switch lets instructors run a streamlined **Classroom** view (exposing core parameters, contextual `(i)` parameter explanations, and 1-click lab scenarios aligned directly to the inquiry worksheets) or switch to **Expert** mode for all 27 parameters and interactive source/sink painting. A lightweight zero-build `EN / CZ` toggle (with `?lang=cz` deep-linking) supports both international adoption and Czech classroom pilots.
+- **Isolated Minisimulators before Synthesis:** Accessible via a quick-jump link below the main simulator (`js/minisims.js`), two focused micro-experiments isolate (1) stochastic partitioning ($K / \log_{10} K$) across a water/lipid boundary via exact detailed balance and (2) 2D Brownian random walks ($\langle r^2 \rangle = 4Dt$) across water, olive oil, and the sterically hindered lipid core. An *Overton Synthesis Panel* unified with the main physics engine then lets students push their experimental $K$ and $D$ values directly into the 2D simulation.
+- **Four-Part Inquiry Curriculum (`education/`):** Ready-to-use OER materials—licensed under CC-BY-4.0 alongside the MIT-licensed codebase—structure a 60–90 minute Predict–Observe–Explain (POE) session (`education/STUDENT_LAB_WORKSHEET.md`) covering (i) $K$ vs. $D$, (ii) chemical potential continuity and lag time $\tau_{\text{lag}} = d^2 / (6 D_{\text{mem}})$ in POPC vs. DPPC bilayers, (iii) the "spring-and-parachute" supersaturation effect in BCS Class II formulations, and (iv) excipient co-transport. An instructor guide (`education/INSTRUCTOR_TEACHING_GUIDE.md`) provides pedagogical notes, worked solutions, and a 100-point grading rubric.
 
-where $f_{\text{shape}} = 1.0$ for spheres, $f_{\text{shape}} = \frac{\sqrt{p^2 - 1}}{p^{1/3} \ln\left(p + \sqrt{p^2 - 1}\right)}$ for prolate rods ($p = a/b > 1$), and $f_{\text{shape}} = \frac{\sqrt{p^2 - 1}}{p^{2/3} \arctan\left(\sqrt{p^2 - 1}\right)}$ for oblate discs ($p = a/b > 1$). Temperature dependence ($T$) is governed by Arrhenius thermal activation relative to $T_0 = 298.15\text{ K}$:
+# Story of the Project, Teaching Use, and Adoption
 
-$$D_{\text{wat}}(T) = D_0 \cdot \exp\left(-\frac{E_a}{R T} + \frac{E_a}{R T_0}\right)$$
+`2D-Permeability-Simulator` grew out of computational membrane biophysics research and university teaching at Palacký University Olomouc [@Berka2016]. Explaining why lipophilic drugs accumulate inside membranes while diffusing slowly—and why supersaturated formulations plateau once drug precipitates on the membrane surface—proved difficult using static chalkboard equations or batch MD trajectories. Building an interactive browser simulator allowed students to test physical hypotheses immediately without programming prerequisites.
 
-### 3. Concentration Dependence, Crystallization, and Cake Fouling
-Users can toggle between ideal *💧 Infinite Dilution* ($C_{\text{sat}} \to \infty$) and realistic *💎 Crystallization* modes. In the crystallization regime, whenever local concentration exceeds the aqueous solubility limit ($C_{\text{free}} > C_{\text{sat}}$), excess solute reversibly nucleates into solid crystalline precipitates $C_{\text{precip}}$:
+The package is structured for low-friction adoption across institutions: instructors can assign the live web application directly, run it offline from a cloned repository (`python -m http.server 8080`), or customize presets and worksheets for 60–90 minute lectures, flipped classrooms, or virtual biopharmaceutics labs.
 
-$$\frac{\partial C_{\text{precip}}}{\partial t} = k_{\text{cryst}} \cdot \max\left(0, \frac{C_{\text{free}} - C_{\text{sat}}}{C_{\text{sat}}}\right) - k_{\text{dissol}} \cdot C_{\text{precip}}$$
-
-Only dissolved free monomers drive thermodynamic chemical potential $u$. Precipitates depositing at the donor-membrane boundary form a surface cake layer that impairs membrane diffusivity:
-
-$$D_{\text{eff}}(x, y) = \frac{D_{\text{base}}(x, y)}{1 + r_{\text{cake}} \cdot C_{\text{precip}}}$$
-
-# Key Features & Educational Minisimulators
-
-- **Dual-Solute Visualization**: Simultaneous tracking of Solute A (Blue) and Solute B (Red) with independent parameters and Flory-Huggins cross-solute interaction parameter ($\chi_{AB}$).
-- **Macro, Micro, and Dual Viewports**: Real-time 2D scalar heatmaps with dynamic marching isolines, procedurally animated lipid bilayers reflecting order parameter $S$ and fluidity $\eta$, and animated micro-crystal graphics.
-- **Dynamic 1D & Time-Series Analytics**: Live cross-sectional 1D concentration profile $C(x)$ with shaded solid precipitate fractions, dashed $C_{\text{sat}}$ threshold lines, and receiver accumulation kinetics $J(t)$.
-- **Educational Minisimulators**: Two dedicated didactic modules for isolating individual transport determinants:
-  1. *Partition Coefficient ($K / \log P$) Minisimulator*: Displays a microscopic two-phase water/membrane chamber where particles cross an interface according to Boltzmann transition probabilities, allowing students to observe how thermodynamic equilibrium $N_{\text{lipid}} / N_{\text{water}} = K$ emerges dynamically.
-  2. *Diffusion Coefficient ($D$) Minisimulator*: Visualizes 2D Brownian random walks, Stokes-Einstein viscosity effects ($\eta_{\text{water}}$ vs. $\eta_{\text{oil}}$ vs. $\eta_{\text{lipid}}$), and mean squared displacement $\langle r^2 \rangle = 4Dt$ via drop-pulse experiments.
-  3. *Overton Synthesis Panel*: Direct one-click application of experimental $K$ and $D$ values to the main 2D simulation engine.
-- **Automated Testing**: Headless unit and regression test suite (`tests/physics.test.js`) executed via Node.js verifying mass conservation, partition jumps, and hydrodynamics.
+In December 2026, `2D-Permeability-Simulator` was piloted during a graduate lecture on thermodynamics and transport phenomena for MSc students in *Petroleum and Geoenergy Engineering* at Palacký University Olomouc. Although originally motivated by pharmaceutical and biophysical sciences, the simulator proved effective as an interdisciplinary illustration of core physicochemical transport principles. Specifically, live exploration of membrane–water partitioning and the toggleable $C(x)$ vs. $u(x) = C/K$ profiles was used to demonstrate why phase equilibrium requires equality of chemical potential—rather than equality of concentration—across coexisting phases. This distinction is critical for molecular transport in heterogeneous media, where bare concentration gradients fail to capture the true thermodynamic driving force for diffusion. The session further linked equilibrium partitioning ($K$), molecular diffusivity ($D$), and effective permeability ($P$), bridging equilibrium thermodynamics with transport kinetics and demonstrating the simulator's broader utility beyond pharmacy and biology curricula.
 
 # Acknowledgements
 
-The development of this software was supported by Palacký University Olomouc.
+This work was supported by the Czech Science Foundation (GAČR, grant no. 24-11986S), the Ministry of Education, Youth and Sports of the Czech Republic through the ELIXIR-CZ research infrastructure (project no. LM2023055), the Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, and in part by Google through complimentary access to [Google Antigravity](https://antigravity.google/) Ultra to accelerate scientific and educational software workflows.
+
+**AI usage disclosure:** Generative AI coding assistants in Google Antigravity Ultra assisted with software engineering, user interface refactoring, localization, documentation drafts, and unit test scaffolding. Code, physical formulations, and educational materials were independently cross-checked with Claude Opus 5.0, and all mathematical equations, conservation invariants, instructional materials, and software behavior were reviewed and verified by the authors via automated regression tests (`tests/physics.test.js`) and manual inspection.
 
 # References

@@ -1,23 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-ui-mode="classroom" data-regime="crystallization">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2D Membrane Permeability & Diffusion Simulator (Dual-Solute & Crystallization)</title>
-  <!-- Google Fonts -->
+  <title>2D Membrane Permeability &amp; Diffusion Simulator (Dual-Solute &amp; Crystallization)</title>
+  <!-- Google Fonts with safe system fallbacks for offline classrooms -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <!-- CSS -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
   <div class="app-container">
-    <!-- Header -->
+    <!-- Compact Top Header -->
     <header class="app-header">
       <div class="brand">
-        <div class="logo-icon">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <div class="logo-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle cx="12" cy="12" r="9" stroke="url(#paint0_linear)" stroke-width="2.2"/>
             <path d="M7 12H17" stroke="url(#paint1_linear)" stroke-width="2.2" stroke-linecap="round"/>
             <path d="M12 7V17" stroke="url(#paint1_linear)" stroke-width="2.2" stroke-linecap="round"/>
@@ -33,190 +32,234 @@
             </defs>
           </svg>
         </div>
-        <div>
-          <h1>2D Membrane Permeability Simulator <span class="badge-branch">Dual-Solute</span></h1>
-          <p class="subtitle">Diffusion, Solubility Limits, Crystallization Kinetics & Bilayer Transport Dynamics</p>
+        <div class="brand-text">
+          <h1>
+            <span data-i18n="app_title">2D Membrane Permeability Simulator</span>
+            <span class="badge-branch" data-i18n="app_badge">Dual-Solute</span>
+          </h1>
+          <p class="subtitle" data-i18n="app_subtitle">Diffusion, Solubility Limits, Crystallization Kinetics &amp; Bilayer Transport</p>
         </div>
       </div>
 
-      <!-- Presets & Quick Actions -->
       <div class="header-actions">
-        <!-- Physical Transport Regime Switch -->
-        <div class="regime-toggle-group">
-          <span class="regime-label">Regime:</span>
-          <button id="btn-regime-dilute" class="btn-regime" data-regime="infinite_dilution" title="Ideal linear Fickian transport (no solubility ceiling)">
-            💧 Infinite Dilution
-          </button>
-          <button id="btn-regime-cryst" class="btn-regime active" data-regime="crystallization" title="Thermodynamic solubility limits, precipitation & membrane fouling">
-            💎 Crystallization
-          </button>
+        <!-- Classroom vs. Expert Mode Switch -->
+        <div class="segmented-group" role="group" aria-label="Interface Complexity Mode">
+          <span class="group-label" data-i18n="ui_mode_label">Mode:</span>
+          <button id="btn-mode-classroom" class="btn-seg active" aria-pressed="true" data-i18n="mode_classroom">🎓 Classroom</button>
+          <button id="btn-mode-expert" class="btn-seg" aria-pressed="false" data-i18n="mode_expert">🔬 Expert</button>
         </div>
 
+        <!-- Physical Transport Regime Switch -->
+        <div class="segmented-group" role="group" aria-label="Physical Transport Regime">
+          <span class="group-label" data-i18n="regime_label">Regime:</span>
+          <button id="btn-regime-dilute" class="btn-seg btn-regime" data-regime="infinite_dilution" aria-pressed="false" data-i18n="regime_dilute">💧 Infinite Dilution</button>
+          <button id="btn-regime-cryst" class="btn-seg btn-regime active" data-regime="crystallization" aria-pressed="true" data-i18n="regime_cryst">💎 Crystallization</button>
+        </div>
+
+        <!-- Lab Scenarios & Presets -->
         <div class="preset-selector">
-          <label for="preset-select">Preset:</label>
+          <label for="preset-select" data-i18n="preset_label">Scenario:</label>
           <select id="preset-select">
-            <option value="default">Passive Transcellular Diffusion (Solute A + B)</option>
-            <option value="lipophilic">Lipophilic Compound (High KA)</option>
-            <option value="hydrophilic">Hydrophilic Barrier (Low KB)</option>
-            <option value="ordered_gel">Rigid Gel Phase (High Order)</option>
-            <option value="fluid_disordered">Fluid Disordered Phase (High Fluidity)</option>
-            <option value="transmembrane_channel">Transmembrane Channel Pore</option>
+            <optgroup label="🎓 Classroom Lab Scenarios" data-i18n-label="optgroup_lab">
+              <option value="lab_popc_dilute" data-i18n="preset_lab_popc_dilute">Lab 2a: Overton &amp; POPC Fluid (Infinite Dilution)</option>
+              <option value="lab_dppc_gel" data-i18n="preset_lab_dppc_gel">Lab 2b: Rigid DPPC Gel &amp; Lag Time (25°C, 4.8 nm)</option>
+              <option value="lab_bcs2_cryst" data-i18n="preset_lab_bcs2_cryst">Lab 3: BCS II Supersaturation &amp; Cake Layer</option>
+              <option value="lab_crowding" data-i18n="preset_lab_crowding">Lab 4a: Excipient Steric Crowding (χ = +0.80)</option>
+              <option value="lab_cotransport" data-i18n="preset_lab_cotransport">Lab 4b: Co-Transport Enhancer (χ = −0.60)</option>
+            </optgroup>
+            <optgroup label="🧪 General Presets" data-i18n-label="optgroup_general">
+              <option value="default" selected data-i18n="preset_default">Dual-Solute Default (Ibuprofen + Caffeine)</option>
+              <option value="lipophilic" data-i18n="preset_lipophilic">Lipophilic Compound (High K_A = 3.5)</option>
+              <option value="hydrophilic" data-i18n="preset_hydrophilic">Hydrophilic Barrier (Low K_A, K_B)</option>
+              <option value="ordered_gel" data-i18n="preset_ordered_gel">Rigid Gel Phase (DPPC, S = 0.90)</option>
+              <option value="fluid_disordered" data-i18n="preset_fluid_disordered">Fluid Disordered Phase (High Fluidity)</option>
+              <option value="transmembrane_channel" data-i18n="preset_channel">Transmembrane Aqueous Pore Channel</option>
+            </optgroup>
           </select>
         </div>
-        <button id="btn-theme-toggle" class="btn btn-theme-toggle" title="Toggle Light / Dark mode">
-          <svg id="theme-icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-          <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <span id="theme-label">Dark</span>
-        </button>
-        <a href="https://github.com/KarelBerka/2D-permeability-simulator" target="_blank" class="btn btn-github" title="View Source Code on GitHub">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-          GitHub
-        </a>
-        <button id="btn-export-csv" class="btn btn-secondary" title="Export 1D Profile and Time-Series Accumulation Data as CSV">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Export CSV
-        </button>
-        <button id="btn-reset" class="btn btn-secondary">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-          Reset
-        </button>
+
+        <!-- Compact Utility Buttons -->
+        <div class="utility-buttons">
+          <!-- Language Toggle EN / CZ -->
+          <div class="lang-toggle" role="group" aria-label="Language">
+            <button id="btn-lang-en" class="btn-lang active" aria-pressed="true">EN</button>
+            <button id="btn-lang-cz" class="btn-lang" aria-pressed="false">CZ</button>
+          </div>
+
+          <!-- Theme Toggle -->
+          <button id="btn-theme-toggle" class="btn btn-secondary btn-compact" title="Toggle Light / Dark mode">
+            <svg id="theme-icon-sun" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg id="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span id="theme-label">Dark</span>
+          </button>
+
+          <!-- Clean CSV Export Menu -->
+          <div class="export-dropdown">
+            <button id="btn-export-csv" class="btn btn-secondary btn-compact" aria-haspopup="menu" aria-expanded="false">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-i18n="btn_export_csv">Export CSV</span>
+            </button>
+            <div id="export-menu" class="export-menu hidden" role="menu">
+              <button id="btn-export-profile" class="export-menu-item" role="menuitem" data-i18n="export_profile_csv">1D Spatial Profile (.csv)</button>
+              <button id="btn-export-timeseries" class="export-menu-item" role="menuitem" data-i18n="export_timeseries_csv">Time-Series C_rec &amp; J(t) (.csv)</button>
+            </div>
+          </div>
+
+          <button id="btn-reset" class="btn btn-secondary btn-compact" title="Reset Simulation (R)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span data-i18n="btn_reset">Reset</span>
+          </button>
+
+          <a href="https://github.com/chemdatalab/2D-permeability-simulator" target="_blank" rel="noopener noreferrer" class="btn btn-github btn-compact" title="View Source Code on GitHub">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+            <span class="hide-narrow">GitHub</span>
+          </a>
+        </div>
       </div>
     </header>
+
+    <!-- Classroom Guided Observation Strip & Quick Section Anchors -->
+    <div class="sub-nav-strip">
+      <div class="scenario-hint-banner">
+        <span class="hint-pill" data-i18n="scenario_goal_prefix">Observe:</span>
+        <span id="scenario-hint-text">Compare lipophilic Solute A (Ibuprofen, K = 3.05) and hydrophilic Solute B (Caffeine, K = 0.15) with crystallization enabled.</span>
+      </div>
+      <nav class="quick-anchors" aria-label="Page sections">
+        <a href="#educational-minisims" class="anchor-pill" data-i18n="nav_minisims">🔬 Start with K &amp; D Minisimulators ↓</a>
+        <a href="#theory-references" class="anchor-pill anchor-muted" data-i18n="nav_theory">📚 Theory &amp; References ↓</a>
+      </nav>
+    </div>
 
     <!-- Main Workspace -->
     <main class="workspace">
       <!-- Left Panel: Interactive Simulation Canvas & Plots -->
       <section class="viewport-section">
-        <!-- Canvas Toolbar & Controls -->
+        <!-- Unified Orthogonal Toolbar -->
         <div class="viewport-toolbar">
-          <div class="view-mode-toggle">
-            <button id="mode-macro" class="btn-toggle active" data-mode="macro">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 3v18"/></svg>
-              Macro Heatmap
-            </button>
-            <button id="mode-micro" class="btn-toggle" data-mode="micro">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M12 9V5"/><path d="M12 15v4"/></svg>
-              Micro Bilayer & Solutes
-            </button>
-            <button id="mode-dual" class="btn-toggle" data-mode="dual">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></svg>
-              Dual Solute Mode (Blue &amp; Red)
-            </button>
-          </div>
-
-          <!-- Solute Overlay Selection -->
-          <div class="solute-view-toggle">
-            <span class="view-label">Display:</span>
-            <button id="btn-view-both" class="btn-solute-view active" data-view="both">
-              <span class="dot-badge both"></span> Both Overlay
-            </button>
-            <button id="btn-view-soluteA" class="btn-solute-view" data-view="A">
-              <span class="dot-badge soluteA"></span> Solute A (Blue)
-            </button>
-            <button id="btn-view-soluteB" class="btn-solute-view" data-view="B">
-              <span class="dot-badge soluteB"></span> Solute B (Red)
-            </button>
-          </div>
-
-          <div class="toolbar-center">
-            <!-- Paint tools -->
-            <div class="tool-group">
-              <span class="tool-label">Paint Tool:</span>
-              <button id="tool-source" class="btn-tool active" title="Add Persistent Solute Source" data-tool="source">
-                <span class="tool-dot source"></span> Source
+          <div class="toolbar-group">
+            <span class="view-label" data-i18n="view_label">View:</span>
+            <div class="view-mode-toggle" role="group" aria-label="Visualization View">
+              <button id="mode-macro" class="btn-toggle active" data-mode="macro" aria-pressed="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 3v18"/></svg>
+                <span data-i18n="view_heatmap">Heatmap</span>
               </button>
-              <button id="tool-sink" class="btn-tool" title="Add Persistent Concentration Sink" data-tool="sink">
-                <span class="tool-dot sink"></span> Sink
+              <button id="mode-micro" class="btn-toggle" data-mode="micro" aria-pressed="false">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M12 9V5"/><path d="M12 15v4"/></svg>
+                <span data-i18n="view_bilayer">Bilayer (Micro)</span>
               </button>
-              <button id="tool-erase" class="btn-tool" title="Clear Source/Sink &amp; Region" data-tool="erase">
-                <span class="tool-dot erase"></span> Erase
-              </button>
-              <select id="select-paint-target" class="paint-target-select" title="Choose which solute to paint">
-                <option value="both" selected>Target: Both</option>
-                <option value="A">Target: Solute A</option>
-                <option value="B">Target: Solute B</option>
-              </select>
             </div>
+          </div>
+
+          <div class="toolbar-group solute-view-toggle" role="group" aria-label="Solute Display Filter">
+            <span class="view-label" data-i18n="display_label">Solutes:</span>
+            <button id="btn-view-both" class="btn-solute-view active" data-view="both" aria-pressed="true">
+              <span class="dot-badge both"></span> <span data-i18n="display_both">Both (A+B)</span>
+            </button>
+            <button id="btn-view-soluteA" class="btn-solute-view" data-view="A" aria-pressed="false">
+              <span class="dot-badge soluteA"></span> <span data-i18n="display_A">Solute A</span>
+            </button>
+            <button id="btn-view-soluteB" class="btn-solute-view" data-view="B" aria-pressed="false">
+              <span class="dot-badge soluteB"></span> <span data-i18n="display_B">Solute B</span>
+            </button>
+          </div>
+
+          <!-- Expert-only Paint Tools -->
+          <div class="toolbar-group tool-group expert-only" role="group" aria-label="Canvas Paint Tools">
+            <span class="tool-label" data-i18n="paint_label">Paint:</span>
+            <button id="tool-source" class="btn-tool active" data-tool="source" aria-pressed="true">
+              <span class="tool-dot source"></span> <span data-i18n="tool_source">Source</span>
+            </button>
+            <button id="tool-sink" class="btn-tool" data-tool="sink" aria-pressed="false">
+              <span class="tool-dot sink"></span> <span data-i18n="tool_sink">Sink</span>
+            </button>
+            <button id="tool-erase" class="btn-tool" data-tool="erase" aria-pressed="false">
+              <span class="tool-dot erase"></span> <span data-i18n="tool_erase">Erase</span>
+            </button>
+            <select id="select-paint-target" class="paint-target-select" aria-label="Paint Target Solute">
+              <option value="both" selected data-i18n="target_both">Target: Both</option>
+              <option value="A" data-i18n="target_A">Target: A</option>
+              <option value="B" data-i18n="target_B">Target: B</option>
+            </select>
           </div>
         </div>
 
-        <!-- Info & Status Bar -->
+        <!-- Compact Status & Dynamic Numeric Legend Bar -->
         <div class="canvas-info-bar">
           <div class="info-bar-left">
-            <div class="status-indicator">
+            <div class="status-indicator" aria-live="polite">
               <span id="sim-status-dot" class="status-dot running"></span>
-              <span id="sim-status-text">Simulating</span>
+              <span id="sim-status-text" data-i18n="status_simulating">Simulating</span>
             </div>
-            <div class="time-display">Simulation Time <i>t</i>: <span id="time-val">0.00</span></div>
+            <div class="time-display">
+              <span data-i18n="time_label">Time t:</span> <strong id="time-val">0.00 s</strong>
+            </div>
           </div>
 
           <div class="info-bar-right">
             <div class="legend-bar">
-              <span class="legend-soluteA-lbl">Blue: Solute A</span>
+              <span id="legend-label-left" class="legend-soluteA-lbl">A (Blue)</span>
               <div id="legend-gradient" class="legend-gradient"></div>
-              <span class="legend-soluteB-lbl">Red: Solute B</span>
+              <span id="legend-label-right" class="legend-soluteB-lbl">B (Red)</span>
             </div>
           </div>
         </div>
 
-        <!-- Chamber Region Header Indicator (Cleanly Outside Canvas) -->
+        <!-- Ultra-Compact Chamber Region Header Bar (~40 px tall) -->
         <div class="chamber-indicator-bar" id="chamber-indicator-bar">
           <div class="chamber-region donor-region">
-            <span class="region-title">💧 DONOR CHAMBER</span>
-            <span class="region-desc">Aqueous Reservoir (Source)</span>
+            <span class="region-title" data-i18n="chamber_donor">💧 DONOR</span>
           </div>
           <div class="chamber-region membrane-region" id="chamber-membrane-region">
             <div class="region-title-row">
-              <span class="region-title">🛡️ LIPID BILAYER MEMBRANE</span>
+              <span class="region-title" data-i18n="chamber_membrane">🛡️ LIPID MEMBRANE</span>
               <span class="indicator-badge badge-thickness" id="badge-membrane-thickness">3.9 nm</span>
-              <span class="indicator-badge badge-cake hidden" id="badge-cake-status">⚠️ Cake Layer (Fouling)</span>
-              <span class="indicator-badge badge-pore hidden" id="badge-pore-status">⚡ Aqueous Pore Active</span>
+              <span class="indicator-badge badge-cake hidden" id="badge-cake-status" data-i18n="badge_cake">⚠️ Cake Layer</span>
+              <span class="indicator-badge badge-pore hidden" id="badge-pore-status" data-i18n="badge_pore">⚡ Aqueous Pore</span>
             </div>
-            <span class="region-desc" id="membrane-phase-desc">Hydrophobic Barrier (POPC fluid Lα phase)</span>
+            <span class="region-desc" id="membrane-phase-desc">POPC · S=0.60 · η=0.55</span>
           </div>
           <div class="chamber-region receiver-region">
-            <span class="region-title">💧 RECEIVER CHAMBER</span>
-            <span class="region-desc">Aqueous Sink (Accumulation J)</span>
+            <span class="region-title" data-i18n="chamber_receiver">💧 RECEIVER</span>
           </div>
         </div>
 
-        <!-- Primary Enlarged 2D Simulation Canvas -->
+        <!-- Primary 2D Simulation Canvas -->
         <div class="canvas-wrapper enlarged-view">
           <canvas id="sim-canvas" width="800" height="240"></canvas>
         </div>
 
-        <!-- Canvas Controls Bar -->
+        <!-- Playback & Rate Controls Bar -->
         <div class="canvas-controls-bar">
           <div class="canvas-controls">
-            <button id="btn-play" class="btn btn-icon btn-primary" title="Play/Pause">
-              <svg id="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
-              <svg id="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" class="hidden"><path d="M8 5v14l11-7z"/></svg>
+            <button id="btn-play" class="btn btn-icon btn-primary" aria-pressed="true" data-i18n-title="btn_play_title" title="Play / Pause (Space)">
+              <svg id="icon-pause" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+              <svg id="icon-play" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" class="hidden"><path d="M8 5v14l11-7z"/></svg>
             </button>
-            <button id="btn-step" class="btn btn-icon btn-secondary" title="Single Step">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><path d="M19 5v14"/></svg>
+            <button id="btn-step" class="btn btn-icon btn-secondary" data-i18n-title="btn_step_title" title="Single Step (.)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4z"/><path d="M19 5v14"/></svg>
             </button>
-            
+
             <div class="speed-slider-group">
-              <label for="sim-speed">Rate:</label>
+              <label for="sim-speed" data-i18n="rate_label">Rate:</label>
               <input type="range" id="sim-speed" min="1" max="100" value="1" step="1" />
               <span id="speed-val">1s/s</span>
               <div class="speed-quick-buttons">
-                <button class="btn-speed-preset active" data-rate="1">1s/s</button>
-                <button class="btn-speed-preset" data-rate="10">10s/s</button>
-                <button class="btn-speed-preset" data-rate="60">1m/s</button>
-                <button class="btn-speed-preset" data-rate="600">10m/s</button>
-                <button class="btn-speed-preset" data-rate="3600">1h/s ⚡</button>
+                <button class="btn-speed-preset active" data-rate="1" aria-pressed="true">1s/s</button>
+                <button class="btn-speed-preset" data-rate="10" aria-pressed="false">10s/s</button>
+                <button class="btn-speed-preset" data-rate="60" aria-pressed="false">1m/s</button>
+                <button class="btn-speed-preset" data-rate="600" aria-pressed="false">10m/s</button>
+                <button class="btn-speed-preset" data-rate="3600" aria-pressed="false">1h/s ⚡</button>
               </div>
             </div>
 
-            <div class="toggle-option">
+            <div class="toggle-option expert-only">
               <input type="checkbox" id="chk-isolines" checked />
-              <label for="chk-isolines">Isolines</label>
+              <label for="chk-isolines" data-i18n="toggle_isolines">Isolines</label>
             </div>
 
             <div class="toggle-option">
-              <input type="checkbox" id="chk-particles" checked />
-              <label for="chk-particles">Particles</label>
+              <input type="checkbox" id="chk-particles" />
+              <label for="chk-particles" data-i18n="toggle_particles">Particles</label>
             </div>
           </div>
         </div>
@@ -226,50 +269,53 @@
           <div class="chart-card">
             <div class="chart-header justify-title">
               <div>
-                <h3>1D Concentration Profile <i>C(x)</i></h3>
-                <span class="chart-sub">Solid: Free Monomer | Shaded: Precipitate Crystals</span>
+                <h3>
+                  <span data-i18n="chart_profile_title">1D Spatial Profile</span>
+                  <button type="button" class="info-btn" data-help="chemPotential" aria-label="Explain C(x) vs u(x)">i</button>
+                </h3>
+                <span id="profile-chart-sub" class="chart-sub" data-i18n="chart_profile_sub_cryst">Solid/dashed: free monomer | Shaded: precipitate crystals</span>
               </div>
               <div class="chart-btn-group">
-                <button id="btn-toggle-profile-quantity" class="btn-mini-toggle" title="Toggle between Concentration C(x) and Chemical Potential u(x) = C/K">
-                  <span id="profile-quantity-label">Plot: C(x)</span>
+                <button id="btn-toggle-profile-quantity" class="btn-mini-toggle" aria-pressed="false" title="Toggle Concentration C(x) vs. Chemical Potential u(x) = C/K">
+                  <span id="profile-quantity-label" data-i18n="chart_btn_plot_c">Plot: C(x)</span>
                 </button>
-                <button id="btn-toggle-profile-scale" class="btn-mini-toggle" title="Toggle Y-axis scale between Auto-Fit and Log10">
-                  <span id="profile-scale-label">Auto-Fit Y</span>
+                <button id="btn-toggle-profile-scale" class="btn-mini-toggle" aria-pressed="false" title="Toggle Linear vs. Log10 Y-axis">
+                  <span id="profile-scale-label" data-i18n="chart_btn_scale_auto">Linear Y</span>
                 </button>
               </div>
             </div>
             <div class="chart-container">
-              <canvas id="profile-chart" width="500" height="250"></canvas>
+              <canvas id="profile-chart" width="500" height="220"></canvas>
             </div>
           </div>
 
           <div class="chart-card">
             <div class="chart-header justify-title">
               <div>
-                <h3>Permeation Accumulation <i>J(t)</i></h3>
-                <span class="chart-sub">Receiver chamber solute accumulation over time</span>
+                <h3 id="flux-chart-title" data-i18n="chart_acc_title_conc">Receiver Accumulation C_rec(t)</h3>
+                <span id="flux-chart-sub" class="chart-sub" data-i18n="chart_acc_sub_conc">Cumulative receiver chamber concentration over time</span>
               </div>
               <div class="chart-btn-group">
-                <button id="btn-toggle-flux-mode" class="btn-mini-toggle" title="Toggle between Cumulative Receiver Concentration C_rec(t) and Instantaneous Flux Rate J(t) = dC/dt">
-                  <span id="flux-mode-label">Mode: C_rec(t)</span>
+                <button id="btn-toggle-flux-mode" class="btn-mini-toggle" aria-pressed="false" title="Toggle C_rec(t) vs. Instantaneous Flux J(t) = dC/dt">
+                  <span id="flux-mode-label" data-i18n="chart_btn_mode_conc">Show: Flux J(t)</span>
                 </button>
               </div>
             </div>
             <div class="chart-container">
-              <canvas id="flux-chart" width="500" height="250"></canvas>
+              <canvas id="flux-chart" width="500" height="220"></canvas>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Right Panel: Interactive Property Sliders -->
+      <!-- Right Panel: Comparative Metrics & Interactive Sliders -->
       <aside class="sidebar-section">
         <!-- Dual Solute Permeability Metrics Table -->
         <div class="metrics-card">
           <div class="card-title justify-title">
             <div class="title-left">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-              Comparative Transport Metrics
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              <span data-i18n="metrics_title">Comparative Transport Metrics</span>
             </div>
             <span class="badge-temp">T = <span id="val-metrics-temp">37.0</span>°C</span>
           </div>
@@ -278,175 +324,209 @@
             <table class="metrics-table">
               <thead>
                 <tr>
-                  <th>Metric</th>
-                  <th class="col-soluteA">Solute A (Blue)</th>
-                  <th class="col-soluteB">Solute B (Red)</th>
+                  <th data-i18n="th_metric">Metric</th>
+                  <th class="col-soluteA" data-i18n="th_solA">Solute A</th>
+                  <th class="col-soluteB" data-i18n="th_solB">Solute B</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>Water Diff. (<i>D<sub>wat</sub></i>)</td>
-                  <td id="m-dwat-A">9.87e-6 cm²/s</td>
-                  <td id="m-dwat-B">1.02e-5 cm²/s</td>
+                  <td data-i18n="m_dwat">Water Diff. (D_wat)</td>
+                  <td id="m-dwat-A">1.15e-5 cm²/s</td>
+                  <td id="m-dwat-B">9.55e-6 cm²/s</td>
                 </tr>
                 <tr>
-                  <td>Membrane Diff. (<i>D<sub>mem</sub></i>)</td>
-                  <td id="m-dmem-A">1.65e-10 cm²/s</td>
-                  <td id="m-dmem-B">8.50e-12 cm²/s</td>
+                  <td data-i18n="m_dmem">Membrane Diff. (D_mem)</td>
+                  <td id="m-dmem-A">3.84e-10 cm²/s</td>
+                  <td id="m-dmem-B">1.60e-10 cm²/s</td>
                 </tr>
                 <tr class="row-highlight">
-                  <td>Effective Perm. (<i>P<sub>eff</sub></i>)</td>
-                  <td id="m-P-A" class="val-blue">4.40e-4 cm/s</td>
-                  <td id="m-P-B" class="val-red">3.20e-6 cm/s</td>
+                  <td data-i18n="m_peff">Effective Perm. (P_eff)</td>
+                  <td id="m-P-A" class="val-blue">3.00e-3 cm/s</td>
+                  <td id="m-P-B" class="val-red">6.14e-5 cm/s</td>
                 </tr>
                 <tr>
-                  <td>Partition <i>log<sub>10</sub>P</i></td>
-                  <td id="m-logP-A">0.48</td>
-                  <td id="m-logP-B">-0.82</td>
+                  <td data-i18n="m_logk">Partition (log₁₀ K)</td>
+                  <td id="m-logK-A">+0.48</td>
+                  <td id="m-logK-B">-0.82</td>
                 </tr>
-                <tr>
-                  <td>Solubility Limit (<i>C<sub>sat</sub></i>)</td>
+                <tr class="expert-only">
+                  <td data-i18n="m_logp">Permeability (log₁₀ P_eff)</td>
+                  <td id="m-logP-A">-2.52</td>
+                  <td id="m-logP-B">-4.21</td>
+                </tr>
+                <tr class="cryst-only">
+                  <td data-i18n="m_csat">Solubility Limit (C_sat)</td>
                   <td id="m-sat-A">1.20 mM</td>
                   <td id="m-sat-B">0.60 mM</td>
                 </tr>
-                <tr>
-                  <td>Precipitate Fraction</td>
+                <tr class="cryst-only">
+                  <td data-i18n="m_precip">Precipitated Fraction</td>
                   <td id="m-precip-A">0.0 %</td>
                   <td id="m-precip-B">0.0 %</td>
                 </tr>
                 <tr>
-                  <td>Lag Time (<i>&tau;</i>)</td>
-                  <td id="m-lag-A">20.5 s</td>
-                  <td id="m-lag-B">180.2 s</td>
+                  <td data-i18n="m_lag">Bilayer Lag Time (τ_lag)</td>
+                  <td id="m-lag-A">66 µs</td>
+                  <td id="m-lag-B">159 µs</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
           <div class="formula-box">
-            <span><i>P = K &middot; D<sub>mem</sub> / (d &middot; [1 + r<sub>cake</sub> C<sub>precip</sub>])</i> &nbsp;|&nbsp; <i>&chi;<sub>AB</sub> = <span id="val-metrics-chi">0.25</span></i></span>
+            <span><i>P<sub>eff</sub> = P<sub>0</sub> / (1 + r<sub>cake</sub> C<sub>precip</sub>)</i> &nbsp;|&nbsp; <i>&chi;<sub>AB</sub> = <span id="val-metrics-chi">0.25</span></i></span>
           </div>
+          <p class="metrics-footnote" data-i18n="metrics_timescale_note">Note: τ_lag is the microscopic bilayer transit time (d² / 6D_mem); 2D chamber time t represents macroscopic reservoir equilibration.</p>
         </div>
 
         <div class="sidebar-header">
-          <h2>Scalable Parameters</h2>
-          <p class="sidebar-desc">Select Solute A, Solute B, or Membrane tabs to configure properties.</p>
+          <h2 data-i18n="sidebar_title">Simulation Parameters</h2>
+          <p id="sidebar-desc" class="sidebar-desc" data-i18n="sidebar_desc_classroom">Classroom view shows core parameters. Switch to Expert in header for all 27 controls.</p>
         </div>
 
-        <!-- 1. DUAL SOLUTE & INTERACTION CARD (FIRST) -->
+        <!-- 1. SOLUTES & INTERACTION CARD -->
         <details open class="control-group-card expandable">
           <summary class="card-title clickable">
             <div class="title-left">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 2v20"/></svg>
-              Solutes, Solubility &amp; Kinetics
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 2v20"/></svg>
+              <span data-i18n="card_solutes">Solutes, Solubility &amp; Kinetics</span>
             </div>
             <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
           </summary>
 
           <div class="card-content">
-            <!-- Tabs for Solute A, Solute B, and Cross Interaction -->
-            <div class="solute-tabs">
-              <button id="tab-soluteA" class="solute-tab active" data-tab="soluteA">
-                <span class="dot-badge soluteA"></span> Solute A (Blue)
+            <div class="solute-tabs" role="tablist">
+              <button id="tab-soluteA" class="solute-tab active" role="tab" aria-selected="true" aria-controls="panel-soluteA" data-tab="soluteA">
+                <span class="dot-badge soluteA"></span> <span data-i18n="tab_solA">Solute A</span>
               </button>
-              <button id="tab-soluteB" class="solute-tab" data-tab="soluteB">
-                <span class="dot-badge soluteB"></span> Solute B (Red)
+              <button id="tab-soluteB" class="solute-tab" role="tab" aria-selected="false" aria-controls="panel-soluteB" data-tab="soluteB">
+                <span class="dot-badge soluteB"></span> <span data-i18n="tab_solB">Solute B</span>
               </button>
-              <button id="tab-interact" class="solute-tab" data-tab="interact">
-                <span class="dot-badge interact"></span> Interactions
+              <button id="tab-interact" class="solute-tab" role="tab" aria-selected="false" aria-controls="panel-interact" data-tab="interact">
+                <span class="dot-badge interact"></span> <span data-i18n="tab_interact">Interactions</span>
               </button>
             </div>
 
             <!-- SOLUTE A PANEL -->
-            <div id="panel-soluteA" class="solute-panel active">
+            <div id="panel-soluteA" class="solute-panel" role="tabpanel" aria-labelledby="tab-soluteA">
               <div class="control-item">
                 <div class="control-label-row">
-                  <label for="select-soluteA-type">Solute A Presets</label>
+                  <label for="select-soluteA-type" data-i18n="lbl_preset_A">Solute A Preset</label>
                   <span id="val-soluteA-mw" class="val-badge">206 Da</span>
                 </div>
                 <select id="select-soluteA-type" class="full-width-select">
-                  <option value="ibuprofen" selected>💊 Ibuprofen (206 Da, Lipophilic K=3.05)</option>
-                  <option value="water">Water Molecule (18 Da)</option>
-                  <option value="ion">Monovalent Na⁺/Cl⁻ Ion (30 Da)</option>
-                  <option value="small_organic">Small Organic (100 Da)</option>
-                  <option value="macrocycle">Macrocycle / Cyclic Peptide (1000 Da)</option>
+                  <option value="ibuprofen" selected>💊 Ibuprofen (206 Da, K = 3.05)</option>
+                  <option value="water">💧 Water Molecule (18 Da, K = 0.20)</option>
+                  <option value="ion">⚡ Monovalent Na⁺/Cl⁻ Ion (30 Da, K = 0.05)</option>
+                  <option value="small_organic">🧪 Small Organic (100 Da, K = 0.80)</option>
+                  <option value="macrocycle">🧬 Macrocycle / Cyclic Peptide (1000 Da)</option>
                 </select>
               </div>
 
               <div class="control-item">
                 <div class="control-label-row">
-                  <label for="slider-soluteA-conc">Initial Donor Conc. (<i>C<sub>A0</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteA-conc" data-i18n="lbl_conc_A">Initial Donor Conc. (C_A0)</label>
+                    <button type="button" class="info-btn" data-help="conc" aria-label="Explain initial concentration">i</button>
+                  </span>
                   <span id="val-soluteA-conc" class="val-badge">1.5 mM</span>
                 </div>
                 <input type="range" id="slider-soluteA-conc" min="0.1" max="5.0" step="0.1" value="1.5" />
+                <span class="mini-hint" data-i18n="conc_reset_hint">Changing C₀ restarts t = 0</span>
               </div>
 
-              <div class="control-item">
+              <div class="control-item cryst-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteA-sat">Solubility Limit (<i>C<sub>sat,A</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteA-sat" data-i18n="lbl_sat_A">Solubility Limit (C_sat,A)</label>
+                    <button type="button" class="info-btn" data-help="sat" aria-label="Explain solubility limit">i</button>
+                  </span>
                   <span id="val-soluteA-sat" class="val-badge">1.20 mM</span>
                 </div>
                 <input type="range" id="slider-soluteA-sat" min="0.10" max="4.00" step="0.05" value="1.20" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item cryst-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteA-crystrate">Crystallization Rate (<i>k<sub>cryst</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteA-crystrate" data-i18n="lbl_crystrate">Crystallization Rate (k_cryst)</label>
+                    <button type="button" class="info-btn" data-help="crystRate" aria-label="Explain crystallization rate">i</button>
+                  </span>
                   <span id="val-soluteA-crystrate" class="val-badge">0.15 s⁻¹</span>
                 </div>
                 <input type="range" id="slider-soluteA-crystrate" min="0.00" max="0.50" step="0.01" value="0.15" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item cryst-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteA-fouling">Membrane Fouling / Cake (<i>r<sub>cake</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteA-fouling" data-i18n="lbl_fouling">Cake Fouling Factor (r_cake)</label>
+                    <button type="button" class="info-btn" data-help="fouling" aria-label="Explain cake fouling">i</button>
+                  </span>
                   <span id="val-soluteA-fouling" class="val-badge">0.60</span>
                 </div>
-                <input type="range" id="slider-soluteA-fouling" min="0.00" max="2.00" step="0.05" value="0.60" />
+                <input type="range" id="slider-soluteA-fouling" min="0.00" max="5.00" step="0.05" value="0.60" />
               </div>
 
               <div class="control-item">
                 <div class="control-label-row">
-                  <label for="slider-soluteA-partition">Partition Coefficient (<i>K<sub>A</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteA-partition" data-i18n="lbl_partition_A">Partition Coefficient (K_A)</label>
+                    <button type="button" class="info-btn" data-help="partitionK" aria-label="Explain partition coefficient">i</button>
+                  </span>
                   <span id="val-soluteA-partition" class="val-badge">3.05</span>
                 </div>
                 <input type="range" id="slider-soluteA-partition" min="0.01" max="5.00" step="0.05" value="3.05" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item expert-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteA-radius">Hydrodynamic Radius (<i>r<sub>hA</sub></i>)</label>
-                  <span id="val-soluteA-radius" class="val-badge">0.45 nm</span>
+                  <span class="label-with-info">
+                    <label for="slider-soluteA-radius" data-i18n="lbl_radius_A">Hydrodynamic Radius (r_hA)</label>
+                    <button type="button" class="info-btn" data-help="radius" aria-label="Explain hydrodynamic radius">i</button>
+                    <button type="button" id="badge-manual-A" class="manual-override-pill hidden" data-i18n="badge_manual_rh" title="Click to restore auto-calculated radius">Manual ↺</button>
+                  </span>
+                  <span id="val-soluteA-radius" class="val-badge">0.43 nm</span>
                 </div>
-                <input type="range" id="slider-soluteA-radius" min="0.15" max="2.50" step="0.05" value="0.45" />
+                <input type="range" id="slider-soluteA-radius" min="0.15" max="2.50" step="0.05" value="0.43" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item expert-only">
                 <div class="control-label-row">
-                  <label for="select-soluteA-shape">Molecular Shape &amp; Aspect Ratio (<i>p<sub>A</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="select-soluteA-shape" data-i18n="lbl_shape_A">Molecular Shape &amp; Aspect (p_A)</label>
+                    <button type="button" class="info-btn" data-help="shape" aria-label="Explain Perrin shape factor">i</button>
+                  </span>
                   <span id="val-soluteA-aspect" class="val-badge">Disc (p=2.4)</span>
                 </div>
                 <div class="shape-control-row">
                   <select id="select-soluteA-shape" class="shape-select">
-                    <option value="sphere">⚪ Sphere (Isometric)</option>
-                    <option value="disc" selected>💿 Disc (Oblate Ring)</option>
-                    <option value="rod">🥖 Rod (Prolate Cylinder)</option>
+                    <option value="sphere" data-i18n="shape_sphere">⚪ Sphere (Isometric)</option>
+                    <option value="disc" selected data-i18n="shape_disc">💿 Disc (Oblate Ring)</option>
+                    <option value="rod" data-i18n="shape_rod">🥖 Rod (Prolate Cylinder)</option>
                   </select>
                   <input type="range" id="slider-soluteA-aspect" min="1.0" max="5.0" step="0.1" value="2.4" />
                 </div>
               </div>
 
-              <div class="control-item">
+              <div class="control-item expert-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteA-hydration">Water Hydration Shell (Solvation)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteA-hydration" data-i18n="lbl_hydration">Water Hydration Shell</label>
+                    <button type="button" class="info-btn" data-help="hydration" aria-label="Explain hydration">i</button>
+                  </span>
                   <span id="val-soluteA-hydration" class="val-badge">0.20</span>
                 </div>
                 <input type="range" id="slider-soluteA-hydration" min="0.00" max="1.00" step="0.05" value="0.20" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item expert-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteA-affinity">Membrane Affinity</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteA-affinity" data-i18n="lbl_affinity">Membrane Affinity</label>
+                    <button type="button" class="info-btn" data-help="affinity" aria-label="Explain membrane affinity">i</button>
+                  </span>
                   <span id="val-soluteA-affinity" class="val-badge">0.85</span>
                 </div>
                 <input type="range" id="slider-soluteA-affinity" min="0.00" max="1.00" step="0.05" value="0.85" />
@@ -454,95 +534,124 @@
             </div>
 
             <!-- SOLUTE B PANEL -->
-            <div id="panel-soluteB" class="solute-panel hidden">
+            <div id="panel-soluteB" class="solute-panel hidden" role="tabpanel" aria-labelledby="tab-soluteB">
               <div class="control-item">
                 <div class="control-label-row">
-                  <label for="select-soluteB-type">Solute B Presets</label>
+                  <label for="select-soluteB-type" data-i18n="lbl_preset_B">Solute B Preset</label>
                   <span id="val-soluteB-mw" class="val-badge">194 Da</span>
                 </div>
                 <select id="select-soluteB-type" class="full-width-select">
-                  <option value="caffeine" selected>☕ Caffeine / Glucose (194 Da, Hydrophilic K=0.15)</option>
-                  <option value="water">Water Molecule (18 Da)</option>
-                  <option value="ion">Monovalent Na⁺/Cl⁻ Ion (30 Da)</option>
-                  <option value="small_organic">Small Organic (100 Da)</option>
-                  <option value="biopolymer">Biopolymer (3000 Da)</option>
+                  <option value="caffeine" selected>☕ Caffeine / Glucose (194 Da, K = 0.15)</option>
+                  <option value="water">💧 Water Molecule (18 Da, K = 0.20)</option>
+                  <option value="ion">⚡ Monovalent Na⁺/Cl⁻ Ion (30 Da, K = 0.05)</option>
+                  <option value="small_organic">🧪 Small Organic (100 Da, K = 0.80)</option>
+                  <option value="biopolymer">🧬 Biopolymer (3000 Da, K = 0.10)</option>
                 </select>
               </div>
 
               <div class="control-item">
                 <div class="control-label-row">
-                  <label for="slider-soluteB-conc">Initial Donor Conc. (<i>C<sub>B0</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteB-conc" data-i18n="lbl_conc_B">Initial Donor Conc. (C_B0)</label>
+                    <button type="button" class="info-btn" data-help="conc" aria-label="Explain initial concentration">i</button>
+                  </span>
                   <span id="val-soluteB-conc" class="val-badge">1.0 mM</span>
                 </div>
                 <input type="range" id="slider-soluteB-conc" min="0.1" max="5.0" step="0.1" value="1.0" />
+                <span class="mini-hint" data-i18n="conc_reset_hint">Changing C₀ restarts t = 0</span>
               </div>
 
-              <div class="control-item">
+              <div class="control-item cryst-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteB-sat">Solubility Limit (<i>C<sub>sat,B</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteB-sat" data-i18n="lbl_sat_B">Solubility Limit (C_sat,B)</label>
+                    <button type="button" class="info-btn" data-help="sat" aria-label="Explain solubility limit">i</button>
+                  </span>
                   <span id="val-soluteB-sat" class="val-badge">0.60 mM</span>
                 </div>
                 <input type="range" id="slider-soluteB-sat" min="0.10" max="4.00" step="0.05" value="0.60" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item cryst-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteB-crystrate">Crystallization Rate (<i>k<sub>cryst</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteB-crystrate" data-i18n="lbl_crystrate">Crystallization Rate (k_cryst)</label>
+                    <button type="button" class="info-btn" data-help="crystRate" aria-label="Explain crystallization rate">i</button>
+                  </span>
                   <span id="val-soluteB-crystrate" class="val-badge">0.12 s⁻¹</span>
                 </div>
                 <input type="range" id="slider-soluteB-crystrate" min="0.00" max="0.50" step="0.01" value="0.12" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item cryst-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteB-fouling">Membrane Fouling / Cake (<i>r<sub>cake</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteB-fouling" data-i18n="lbl_fouling">Cake Fouling Factor (r_cake)</label>
+                    <button type="button" class="info-btn" data-help="fouling" aria-label="Explain cake fouling">i</button>
+                  </span>
                   <span id="val-soluteB-fouling" class="val-badge">0.40</span>
                 </div>
-                <input type="range" id="slider-soluteB-fouling" min="0.00" max="2.00" step="0.05" value="0.40" />
+                <input type="range" id="slider-soluteB-fouling" min="0.00" max="5.00" step="0.05" value="0.40" />
               </div>
 
               <div class="control-item">
                 <div class="control-label-row">
-                  <label for="slider-soluteB-partition">Partition Coefficient (<i>K<sub>B</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteB-partition" data-i18n="lbl_partition_B">Partition Coefficient (K_B)</label>
+                    <button type="button" class="info-btn" data-help="partitionK" aria-label="Explain partition coefficient">i</button>
+                  </span>
                   <span id="val-soluteB-partition" class="val-badge">0.15</span>
                 </div>
                 <input type="range" id="slider-soluteB-partition" min="0.01" max="5.00" step="0.05" value="0.15" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item expert-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteB-radius">Hydrodynamic Radius (<i>r<sub>hB</sub></i>)</label>
-                  <span id="val-soluteB-radius" class="val-badge">0.38 nm</span>
+                  <span class="label-with-info">
+                    <label for="slider-soluteB-radius" data-i18n="lbl_radius_B">Hydrodynamic Radius (r_hB)</label>
+                    <button type="button" class="info-btn" data-help="radius" aria-label="Explain hydrodynamic radius">i</button>
+                    <button type="button" id="badge-manual-B" class="manual-override-pill hidden" data-i18n="badge_manual_rh" title="Click to restore auto-calculated radius">Manual ↺</button>
+                  </span>
+                  <span id="val-soluteB-radius" class="val-badge">0.43 nm</span>
                 </div>
-                <input type="range" id="slider-soluteB-radius" min="0.15" max="2.50" step="0.05" value="0.38" />
+                <input type="range" id="slider-soluteB-radius" min="0.15" max="2.50" step="0.05" value="0.43" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item expert-only">
                 <div class="control-label-row">
-                  <label for="select-soluteB-shape">Molecular Shape &amp; Aspect Ratio (<i>p<sub>B</sub></i>)</label>
+                  <span class="label-with-info">
+                    <label for="select-soluteB-shape" data-i18n="lbl_shape_B">Molecular Shape &amp; Aspect (p_B)</label>
+                    <button type="button" class="info-btn" data-help="shape" aria-label="Explain Perrin shape factor">i</button>
+                  </span>
                   <span id="val-soluteB-aspect" class="val-badge">Sphere (p=1.0)</span>
                 </div>
                 <div class="shape-control-row">
                   <select id="select-soluteB-shape" class="shape-select">
-                    <option value="sphere" selected>⚪ Sphere (Isometric)</option>
-                    <option value="disc">💿 Disc (Oblate Ring)</option>
-                    <option value="rod">🥖 Rod (Prolate Cylinder)</option>
+                    <option value="sphere" selected data-i18n="shape_sphere">⚪ Sphere (Isometric)</option>
+                    <option value="disc" data-i18n="shape_disc">💿 Disc (Oblate Ring)</option>
+                    <option value="rod" data-i18n="shape_rod">🥖 Rod (Prolate Cylinder)</option>
                   </select>
                   <input type="range" id="slider-soluteB-aspect" min="1.0" max="5.0" step="0.1" value="1.0" />
                 </div>
               </div>
 
-              <div class="control-item">
+              <div class="control-item expert-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteB-hydration">Water Hydration Shell (Solvation)</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteB-hydration" data-i18n="lbl_hydration">Water Hydration Shell</label>
+                    <button type="button" class="info-btn" data-help="hydration" aria-label="Explain hydration">i</button>
+                  </span>
                   <span id="val-soluteB-hydration" class="val-badge">0.65</span>
                 </div>
                 <input type="range" id="slider-soluteB-hydration" min="0.00" max="1.00" step="0.05" value="0.65" />
               </div>
 
-              <div class="control-item">
+              <div class="control-item expert-only">
                 <div class="control-label-row">
-                  <label for="slider-soluteB-affinity">Membrane Affinity</label>
+                  <span class="label-with-info">
+                    <label for="slider-soluteB-affinity" data-i18n="lbl_affinity">Membrane Affinity</label>
+                    <button type="button" class="info-btn" data-help="affinity" aria-label="Explain membrane affinity">i</button>
+                  </span>
                   <span id="val-soluteB-affinity" class="val-badge">0.15</span>
                 </div>
                 <input type="range" id="slider-soluteB-affinity" min="0.00" max="1.00" step="0.05" value="0.15" />
@@ -550,29 +659,32 @@
             </div>
 
             <!-- CROSS-INTERACTION PANEL -->
-            <div id="panel-interact" class="solute-panel hidden">
+            <div id="panel-interact" class="solute-panel hidden" role="tabpanel" aria-labelledby="tab-interact">
               <div class="control-item">
                 <div class="control-label-row">
-                  <label for="slider-interact-AB">Cross-Solute Interaction (&chi;<sub>AB</sub>)</label>
+                  <span class="label-with-info">
+                    <label for="slider-interact-AB" data-i18n="lbl_chi">Cross-Solute Interaction (χ_AB)</label>
+                    <button type="button" class="info-btn" data-help="chiAB" aria-label="Explain cross-solute interaction">i</button>
+                  </span>
                   <span id="val-interact-AB" class="val-badge">0.25 (Crowding)</span>
                 </div>
                 <input type="range" id="slider-interact-AB" min="-1.00" max="1.00" step="0.05" value="0.25" />
                 <div class="slider-meta">
-                  <span>Co-Transport / Attraction (&chi; &lt; 0)</span>
-                  <span>Steric Crowding / Repulsion (&chi; &gt; 0)</span>
+                  <span data-i18n="chi_attract">Co-Transport (χ &lt; 0)</span>
+                  <span data-i18n="chi_crowd">Steric Crowding (χ &gt; 0)</span>
                 </div>
-                <p class="help-text">Controls solute-solute mutual interactions. Positive values simulate competitive steric crowding in membrane pores and reservoirs.</p>
+                <p class="help-text" data-i18n="chi_help">Positive χ_AB models competitive steric crowding; negative χ_AB models permeation-enhancer co-transport.</p>
               </div>
             </div>
           </div>
         </details>
 
-        <!-- 2. EXPANDABLE MEMBRANE PARAMETERS CARD (BELOW SOLUTE CARD) -->
+        <!-- 2. MEMBRANE STRUCTURAL PROPERTIES CARD -->
         <details open class="control-group-card expandable">
           <summary class="card-title clickable">
             <div class="title-left">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
-              Membrane Structural Properties
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+              <span data-i18n="card_membrane">Membrane Properties</span>
             </div>
             <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
           </summary>
@@ -580,44 +692,50 @@
           <div class="card-content">
             <div class="control-item">
               <div class="control-label-row">
-                <label for="select-lipid-preset">Lipid Membrane Composition</label>
+                <span class="label-with-info">
+                  <label for="select-lipid-preset" data-i18n="lbl_lipid_preset">Lipid Composition</label>
+                  <button type="button" class="info-btn" data-help="lipid" aria-label="Explain lipid membrane phases">i</button>
+                </span>
               </div>
               <select id="select-lipid-preset" class="full-width-select">
-                <option value="popc" selected>🧪 POPC Bilayer (Fluid L&alpha; phase, 37&deg;C)</option>
+                <option value="popc" selected>🧪 POPC Bilayer (Fluid Lα, 37°C, 3.9 nm)</option>
                 <option value="popc_chol">🧪 POPC + 30% Cholesterol (Liquid-Ordered L_o)</option>
-                <option value="dppc_gel">🧪 DPPC Bilayer (Ordered Gel L_&beta;' phase, 25&deg;C)</option>
+                <option value="dppc_gel">🧪 DPPC Bilayer (Rigid Gel Lβ′, 25°C, 4.8 nm)</option>
                 <option value="ecoli">🧪 E. coli Total Lipid Extract (Bacterial)</option>
-                <option value="sphingomyelin">🧪 Sphingomyelin + Raft Domain (Thick 6.0 nm)</option>
+                <option value="sphingomyelin">🧪 Sphingomyelin Raft (Thick 6.0 nm)</option>
               </select>
             </div>
 
             <div class="control-item">
               <div class="control-label-row">
-                <label for="slider-temp">Temperature (<i>T</i>)</label>
-                <span id="val-temp" class="val-badge">37.0 &deg;C</span>
+                <span class="label-with-info">
+                  <label for="slider-temp" data-i18n="lbl_temp">Temperature (T)</label>
+                  <button type="button" class="info-btn" data-help="temp" aria-label="Explain temperature scaling">i</button>
+                </span>
+                <span id="val-temp" class="val-badge">37.0 °C</span>
               </div>
               <input type="range" id="slider-temp" min="4.0" max="50.0" step="0.5" value="37.0" />
             </div>
 
-            <div class="control-item">
+            <div class="control-item expert-only">
               <div class="control-label-row">
-                <label for="slider-order">Lipid Order Parameter (<i>S</i>)</label>
+                <label for="slider-order" data-i18n="lbl_order">Lipid Order Parameter (S)</label>
                 <span id="val-order" class="val-badge">0.60</span>
               </div>
               <input type="range" id="slider-order" min="0.10" max="0.95" step="0.01" value="0.60" />
             </div>
 
-            <div class="control-item">
+            <div class="control-item expert-only">
               <div class="control-label-row">
-                <label for="slider-fluidity">Membrane Fluidity (&eta;)</label>
+                <label for="slider-fluidity" data-i18n="lbl_fluidity">Membrane Fluidity (η)</label>
                 <span id="val-fluidity" class="val-badge">0.55</span>
               </div>
               <input type="range" id="slider-fluidity" min="0.05" max="1.00" step="0.01" value="0.55" />
             </div>
 
-            <div class="control-item">
+            <div class="control-item expert-only">
               <div class="control-label-row">
-                <label for="slider-thickness">Membrane Thickness (<i>d</i>)</label>
+                <label for="slider-thickness" data-i18n="lbl_thickness">Membrane Thickness (d)</label>
                 <span id="val-thickness" class="val-badge">3.9 nm</span>
               </div>
               <input type="range" id="slider-thickness" min="2.0" max="10.0" step="0.1" value="3.9" />
@@ -626,7 +744,8 @@
             <div class="control-item checkbox-item">
               <div class="checkbox-wrapper">
                 <input type="checkbox" id="chk-channel" />
-                <label for="chk-channel">Insert Aqueous Pore Channel</label>
+                <label for="chk-channel" data-i18n="lbl_channel">Insert Aqueous Pore Channel</label>
+                <button type="button" class="info-btn" data-help="channel" aria-label="Explain aqueous pore channel">i</button>
               </div>
             </div>
           </div>
@@ -640,10 +759,10 @@
     <section class="minisims-section" id="educational-minisims">
       <div class="section-banner">
         <div class="banner-title">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31M14 9.3V1.99M8.5 2h7M14 9.3a6.5 6.5 0 1 1-4 0"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31M14 9.3V1.99M8.5 2h7M14 9.3a6.5 6.5 0 1 1-4 0"/></svg>
           <div>
-            <h2>Educational Modules: Isolated Key Permeability Parameters</h2>
-            <p class="section-subtitle">Explore the membrane–water partition coefficient (<i>K</i>) and diffusion coefficient (<i>D</i>) in isolation and observe their synthesis in Overton's permeability equation <i>P = K &middot; D / d</i></p>
+            <h2 data-i18n="minisims_banner_title">Educational Modules: Isolated Permeability Determinants</h2>
+            <p class="section-subtitle" data-i18n="minisims_banner_sub">Explore thermodynamic partitioning (K) and kinetic diffusion (D) separately before combining them in Overton's rule P = K · D_mem / d.</p>
           </div>
         </div>
       </div>
@@ -654,61 +773,61 @@
           <div class="minisim-header">
             <div class="minisim-title">
               <span class="module-number">1</span>
-              <h3>Membrane–Water Partition Coefficient (<i>K</i> / <i>log P</i>)</h3>
+              <h3 data-i18n="minisim1_title">Membrane–Water Partition Coefficient (K / log₁₀ K)</h3>
             </div>
-            <span class="badge-theory">Thermodynamic Equilibrium</span>
+            <span class="badge-theory" data-i18n="minisim1_badge">Thermodynamic Equilibrium</span>
           </div>
-          <p class="minisim-desc">Determines the equilibrium concentration ratio of dissolved solute between the hydrophobic lipid membrane core and aqueous phase: <i>K = C<sub>lipid</sub> / C<sub>water</sub></i>.</p>
+          <p class="minisim-desc" data-i18n="minisim1_desc">Governs the equilibrium concentration ratio between the hydrophobic lipid core and aqueous phase: K = C_lipid / C_water.</p>
 
           <div class="minisim-canvas-wrap">
-            <canvas id="minisim-partition-canvas" width="460" height="200"></canvas>
+            <canvas id="minisim-partition-canvas" width="460" height="190"></canvas>
           </div>
 
           <div class="minisim-split-indicator">
             <div class="split-labels">
-              <span>In Water: <strong id="minisim-part-nwater">70</strong> particles</span>
-              <span>In Membrane: <strong id="minisim-part-nlipid">70</strong> particles</span>
+              <span><span data-i18n="minisim1_in_water">In Water:</span> <strong id="minisim-part-nwater">40</strong> <span data-i18n="minisim1_particles">particles</span></span>
+              <span><span data-i18n="minisim1_in_lipid">In Membrane:</span> <strong id="minisim-part-nlipid">120</strong> <span data-i18n="minisim1_particles">particles</span></span>
             </div>
             <div class="split-bar-track">
-              <div id="minisim-split-water" class="split-bar-water" style="width: 50%;"></div>
-              <div id="minisim-split-lipid" class="split-bar-lipid" style="width: 50%;"></div>
+              <div id="minisim-split-water" class="split-bar-water" style="width: 25%;"></div>
+              <div id="minisim-split-lipid" class="split-bar-lipid" style="width: 75%;"></div>
             </div>
           </div>
 
           <div class="minisim-controls">
             <div class="control-item">
               <div class="control-label-row">
-                <label for="minisim-k-preset">Solute Preset</label>
+                <label for="minisim-k-preset" data-i18n="minisim1_preset">Solute Preset</label>
               </div>
               <select id="minisim-k-preset" class="full-width-select">
-                <option value="hydrophilic">Polar Ion (K = 0.05, log P = -1.30)</option>
-                <option value="caffeine">Caffeine / Glucose (K = 0.15, log P = -0.82)</option>
-                <option value="neutral">Neutral Organic (K = 1.00, log P = 0.00)</option>
-                <option value="ibuprofen" selected>Ibuprofen (K = 3.05, log P = 0.48)</option>
-                <option value="steroid">Lipophilic Steroid (K = 7.50, log P = 0.88)</option>
+                <option value="hydrophilic">Polar Ion (K = 0.05, log₁₀ K = −1.30)</option>
+                <option value="caffeine">Caffeine / Glucose (K = 0.15, log₁₀ K = −0.82)</option>
+                <option value="neutral">Neutral Organic (K = 1.00, log₁₀ K = 0.00)</option>
+                <option value="ibuprofen" selected>Ibuprofen (K = 3.05, log₁₀ K = +0.48)</option>
+                <option value="steroid">Lipophilic Steroid (K = 15.00, log₁₀ K = +1.18)</option>
                 <option value="custom">Custom value...</option>
               </select>
             </div>
 
             <div class="control-item">
               <div class="control-label-row">
-                <label for="minisim-k-slider">Target Partition Coefficient (<i>K</i>)</label>
-                <span class="val-badge">K = <span id="minisim-k-val">3.05</span> | log P = <span id="minisim-logp-val">0.48</span></span>
+                <label for="minisim-k-slider" data-i18n="minisim1_slider">Target Partition Coefficient (K)</label>
+                <span class="val-badge">K = <span id="minisim-k-val">3.05</span> | log₁₀ K = <span id="minisim-logp-val">0.48</span></span>
               </div>
-              <input type="range" id="minisim-k-slider" min="0.05" max="10.0" step="0.05" value="3.05" />
+              <input type="range" id="minisim-k-slider" min="0.05" max="15.0" step="0.05" value="3.05" />
             </div>
 
             <div class="minisim-actions">
-              <div class="k-obs-box">Measured <i>K<sub>obs</sub></i>: <strong id="minisim-k-obs">3.05</strong></div>
+              <div class="k-obs-box"><span data-i18n="minisim1_kobs">Measured K_obs:</span> <strong id="minisim-k-obs">3.05</strong></div>
               <div class="btn-group-row">
-                <button id="minisim-k-play" class="btn btn-sm btn-secondary">⏸ Pause</button>
-                <button id="minisim-k-reset" class="btn btn-sm btn-secondary">🔄 Reset Particles</button>
+                <button id="minisim-k-play" class="btn btn-sm btn-secondary" data-i18n="btn_pause">⏸ Pause</button>
+                <button id="minisim-k-reset" class="btn btn-sm btn-secondary" data-i18n="minisim1_reset">🔄 Reset Particles</button>
               </div>
             </div>
           </div>
 
-          <div class="minisim-note">
-            💡 <strong>Connection to Permeability:</strong> A solute with high <i>K</i> readily partitions into the hydrophobic membrane interior, reaching a high local concentration. In Overton's permeability equation <i>P = K &middot; D / d</i>, <i>K</i> acts as a direct linear multiplier.
+          <div class="minisim-note" data-i18n="minisim1_note">
+            💡 Connection to Permeability: High K draws solute into the hydrophobic bilayer, raising the local concentration driving gradient. In P = K · D_mem / d, K acts as a linear thermodynamic multiplier.
           </div>
         </div>
 
@@ -717,57 +836,57 @@
           <div class="minisim-header">
             <div class="minisim-title">
               <span class="module-number">2</span>
-              <h3>Diffusion Coefficient (<i>D</i>) &amp; Stokes-Einstein Law</h3>
+              <h3 data-i18n="minisim2_title">Diffusion Coefficient (D) &amp; Molecular Mobility</h3>
             </div>
-            <span class="badge-theory">Brownian Motion Kinetics</span>
+            <span class="badge-theory" data-i18n="minisim2_badge">Brownian Motion Kinetics</span>
           </div>
-          <p class="minisim-desc">Governs the rate of thermal Brownian motion: <i>D = k<sub>B</sub> T / (6 &pi; &eta; r<sub>h</sub>)</i>. Higher medium viscosity &eta; and larger hydrodynamic radius <i>r<sub>h</sub></i> retard diffusion.</p>
+          <p class="minisim-desc" data-i18n="minisim2_desc">Measures thermal random-walk mobility. Higher solvent viscosity η, dense acyl-chain packing, and larger hydrodynamic radius r_h slow diffusion.</p>
 
           <div class="minisim-canvas-wrap">
-            <canvas id="minisim-diffusion-canvas" width="460" height="200"></canvas>
+            <canvas id="minisim-diffusion-canvas" width="460" height="190"></canvas>
           </div>
 
           <div class="minisim-controls">
             <div class="control-item">
               <div class="control-label-row">
-                <label for="minisim-diff-medium">Medium &amp; Viscosity (&eta;)</label>
+                <label for="minisim-diff-medium" data-i18n="minisim2_medium">Medium &amp; Transport Environment</label>
               </div>
               <select id="minisim-diff-medium" class="full-width-select">
-                <option value="water" selected>💧 Bulk Water (η ≈ 0.69 cP — low viscosity, rapid diffusion)</option>
-                <option value="olive_oil">🫒 Oil (η ≈ 40 cP — intermediate viscosity)</option>
-                <option value="lipid">🛡️ Hydrophobic Lipid Core (η ≈ 90 cP — high viscosity barrier)</option>
+                <option value="water" selected data-i18n="minisim2_opt_water">💧 Bulk Water (η ≈ 0.69 cP — rapid diffusion)</option>
+                <option value="olive_oil" data-i18n="minisim2_opt_oil">🫒 Olive Oil (η ≈ 40 cP — intermediate viscosity)</option>
+                <option value="lipid" data-i18n="minisim2_opt_lipid">🛡️ Hydrophobic Lipid Core (dense acyl-chain hindrance)</option>
               </select>
-              <span id="minisim-diff-eta-desc" class="mini-hint">Bulk Water (η = 0.69 cP — low viscosity, rapid diffusion)</span>
+              <span id="minisim-diff-eta-desc" class="mini-hint" data-i18n="minisim2_hint_water">Bulk water (η ≈ 0.69 cP — low viscosity, rapid Brownian diffusion)</span>
             </div>
 
             <div class="control-item">
               <div class="control-label-row">
-                <label for="minisim-diff-radius">Hydrodynamic Radius (<i>r<sub>h</sub></i>)</label>
-                <span id="minisim-diff-radius-val" class="val-badge">0.45 nm</span>
+                <label for="minisim-diff-radius" data-i18n="minisim2_radius">Hydrodynamic Radius (r_h)</label>
+                <span id="minisim-diff-radius-val" class="val-badge">0.43 nm</span>
               </div>
-              <input type="range" id="minisim-diff-radius" min="0.15" max="2.00" step="0.05" value="0.45" />
+              <input type="range" id="minisim-diff-radius" min="0.15" max="2.00" step="0.01" value="0.43" />
             </div>
 
             <div class="control-item">
               <div class="control-label-row">
-                <label for="minisim-diff-temp">Temperature (<i>T</i>)</label>
+                <label for="minisim-diff-temp" data-i18n="minisim2_temp">Temperature (T)</label>
                 <span id="minisim-diff-temp-val" class="val-badge">37.0 °C</span>
               </div>
               <input type="range" id="minisim-diff-temp" min="10.0" max="50.0" step="1.0" value="37.0" />
             </div>
 
             <div class="minisim-actions">
-              <div class="k-obs-box">Calculated <i>D</i>: <strong id="minisim-d-val">9.87e-6 cm²/s</strong></div>
+              <div class="k-obs-box"><span data-i18n="minisim2_dval">Calculated D:</span> <strong id="minisim-d-val">1.15e-5 cm²/s</strong></div>
               <div class="btn-group-row">
-                <button id="minisim-diff-drop" class="btn btn-sm btn-primary" title="Release concentrated solute pulse from center">💧 Drop Pulse</button>
-                <button id="minisim-diff-play" class="btn btn-sm btn-secondary">⏸ Pause</button>
-                <button id="minisim-diff-reset" class="btn btn-sm btn-secondary">🔄 Continuous Diffusion</button>
+                <button id="minisim-diff-drop" class="btn btn-sm btn-primary" data-i18n="minisim2_drop">💧 Drop Pulse</button>
+                <button id="minisim-diff-play" class="btn btn-sm btn-secondary" data-i18n="btn_pause">⏸ Pause</button>
+                <button id="minisim-diff-reset" class="btn btn-sm btn-secondary" data-i18n="minisim2_continuous">🔄 Continuous</button>
               </div>
             </div>
           </div>
 
-          <div class="minisim-note">
-            💡 <strong>Connection to Permeability:</strong> The diffusion coefficient determines how rapidly molecules perform random walks through a given medium. In the lipid acyl chain core, diffusion is several orders of magnitude slower than in bulk water due to dense steric hindrance.
+          <div class="minisim-note" data-i18n="minisim2_note">
+            💡 Connection to Permeability: Even highly lipophilic molecules move orders of magnitude more slowly inside the packed hydrocarbon chains than in bulk water.
           </div>
         </div>
       </div>
@@ -776,10 +895,10 @@
       <div class="synthesis-card">
         <div class="synthesis-header">
           <div class="synthesis-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m8 12 2 2 4-4"/></svg>
-            <h3>Synthesis: Overton's Rule of Membrane Permeability</h3>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m8 12 2 2 4-4"/></svg>
+            <h3 data-i18n="synth_title">Synthesis: Overton's Rule of Membrane Permeability</h3>
           </div>
-          <button id="btn-apply-minisims-to-main" class="btn btn-sm btn-primary">
+          <button id="btn-apply-minisims-to-main" class="btn btn-sm btn-primary" data-i18n="synth_apply">
             🚀 Apply K &amp; D to Main 2D Simulation (Solute A)
           </button>
         </div>
@@ -793,15 +912,15 @@
             </div>
             <span> = </span>
             <div class="fraction">
-              <span class="numerator"><strong id="synth-val-k">3.05</strong> &times; <strong id="synth-val-d">1.48e-10 cm²/s</strong></span>
+              <span class="numerator"><strong id="synth-val-k">3.05</strong> &times; <strong id="synth-val-d">3.84e-10 cm²/s</strong></span>
               <span class="denominator"><strong id="synth-val-thick">3.9 nm</strong></span>
             </div>
-            <span> = <strong id="synth-val-p" class="val-highlight">1.16e-4 cm/s</strong></span>
+            <span> = <strong id="synth-val-p" class="val-highlight">3.00e-3 cm/s</strong></span>
           </div>
           <div class="synthesis-metrics">
             <div class="synth-metric-item">
-              <span class="metric-label">Theoretical Lag Time (&tau; = <i>d</i>² / 6<i>D</i>):</span>
-              <strong id="synth-val-tau">17.1 s</strong>
+              <span class="metric-label" data-i18n="synth_lag">Bilayer Lag Time (τ = d² / 6D_mem):</span>
+              <strong id="synth-val-tau">66 µs</strong>
             </div>
           </div>
         </div>
@@ -812,58 +931,57 @@
          Theoretical Foundations & Literature Citations Section
          ========================================================= -->
     <section class="references-section" id="theory-references">
-      <details class="references-card" open>
+      <details class="references-card">
         <summary class="references-summary">
           <div class="title-left">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10M6 14h6"/></svg>
-            <span>📚 Theoretical Foundations &amp; Scientific Literature (References)</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10M6 14h6"/></svg>
+            <span data-i18n="refs_title">📚 Theoretical Foundations &amp; Scientific Literature (References)</span>
           </div>
           <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
 
         <div class="references-content">
-          <p class="references-intro">
-            The simulator is built upon classical and modern physicochemical and biophysical models of transport across biological membranes. Key foundational publications with direct links for further study are listed below:
+          <p class="references-intro" data-i18n="refs_intro">
+            This simulator builds upon foundational biophysical and pharmaceutical models of passive membrane transport:
           </p>
 
           <ol class="citation-list">
             <li class="citation-item">
               <strong>Overton, C. E. (1899).</strong> <i>Ueber die allgemeinen osmotischen Eigenschaften der Zelle, ihre vermuthlichen Ursachen und ihre Bedeutung für die Physiologie.</i> Vierteljahrsschrift der Naturforschenden Gesellschaft in Zürich, 44, 88–135.
-              <p class="citation-annotation">Foundational work establishing the solubility-diffusion hypothesis – passive permeation rate of nonelectrolytes directly correlates with their oil/water partition coefficient (lipophilicity).</p>
+              <p class="citation-annotation">Foundational solubility-diffusion hypothesis linking passive permeability to lipid/water partitioning.</p>
             </li>
-
             <li class="citation-item">
               <strong>Fick, A. (1855).</strong> <i>Ueber Diffusion.</i> Poggendorff's Annalen der Physik und Chemie, 94(1), 59–86.
               <a href="https://doi.org/10.1002/andp.18551700105" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1002/andp.18551700105</a>
-              <p class="citation-annotation">Formulation of Fick's 1st and 2nd laws of diffusion describing solute flux along concentration gradients and the time evolution of concentration fields.</p>
+              <p class="citation-annotation">Formulation of Fick's 1st and 2nd laws governing diffusive mass flux and concentration evolution.</p>
             </li>
-
+            <li class="citation-item">
+              <strong>Perrin, F. (1936).</strong> <i>Mouvement brownien d'un ellipsoïde (II).</i> Journal de Physique et le Radium, 7(1), 1–11.
+              <a href="https://doi.org/10.1051/jphysrad:01936007010100" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1051/jphysrad:01936007010100</a>
+              <p class="citation-annotation">Hydrodynamic translational friction shape factors for prolate (rod) and oblate (disc) ellipsoids.</p>
+            </li>
             <li class="citation-item">
               <strong>Diamond, J. M., &amp; Katz, Y. (1974).</strong> <i>Interpretation of nonelectrolyte permeability of bilayer membranes.</i> The Journal of Membrane Biology, 17(1), 121–154.
               <a href="https://doi.org/10.1007/BF01870176" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1007/BF01870176</a>
-              <p class="citation-annotation">Rigorous thermodynamic analysis of nonelectrolyte bilayer transport separating the equilibrium partition coefficient K from intra-membrane diffusion kinetics D and solvation effects.</p>
+              <p class="citation-annotation">Thermodynamic dissection of partition coefficient K, intra-membrane diffusivity D, and solvation effects.</p>
             </li>
-
-            <li class="citation-item">
-              <strong>Marrink, S. J., &amp; Berendsen, H. J. (1994).</strong> <i>Simulation of water transport through a lipid membrane.</i> The Journal of Physical Chemistry, 98(15), 4155–4168.
-              <a href="https://doi.org/10.1021/j100066a040" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1021/j100066a040</a>
-              <p class="citation-annotation">Seminal molecular dynamics simulation characterizing local diffusion coefficient profiles D(z) and free energy barriers &Delta;G(z) across phospholipid bilayers at atomic resolution.</p>
-            </li>
-
             <li class="citation-item">
               <strong>Crank, J. (1975).</strong> <i>The Mathematics of Diffusion.</i> 2nd Edition, Oxford University Press, Oxford. ISBN: 978-0198534112.
-              <p class="citation-annotation">Classical mathematical monograph detailing analytical solutions to partial differential diffusion equations across barriers and derivation of the permeation lag time &tau; = <i>d</i>² / (6<i>D</i>).</p>
+              <p class="citation-annotation">Analytical solutions to membrane diffusion PDEs and derivation of permeation lag time &tau; = d² / (6D).</p>
             </li>
-
             <li class="citation-item">
               <strong>Walter, A., &amp; Gutknecht, J. (1986).</strong> <i>Permeability of small nonelectrolytes through lipid bilayer membranes.</i> The Journal of Membrane Biology, 90(3), 207–217.
               <a href="https://doi.org/10.1007/BF01870126" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1007/BF01870126</a>
-              <p class="citation-annotation">Quantitative experimental verification of permeability for diverse small nonelectrolytes across planar lipid bilayers, testing the boundaries of the solubility-diffusion model.</p>
+              <p class="citation-annotation">Experimental verification of Overton's solubility-diffusion model across planar phospholipid bilayers.</p>
             </li>
-
             <li class="citation-item">
-              <strong>Berka, K. et al.</strong> Computational and molecular simulation studies on membrane permeabilities, free-energy profiles, and drug transport across phospholipid bilayers.
-              <a href="https://scholar.google.com/citations?user=KarelBerka" target="_blank" rel="noopener noreferrer" class="doi-link">Google Scholar Profile</a>
+              <strong>Marrink, S. J., &amp; Berendsen, H. J. (1994).</strong> <i>Simulation of water transport through a lipid membrane.</i> The Journal of Physical Chemistry, 98(15), 4155–4168.
+              <a href="https://doi.org/10.1021/j100066a040" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1021/j100066a040</a>
+              <p class="citation-annotation">Molecular dynamics characterization of local diffusivity D(z) and free-energy barriers across lipid bilayers.</p>
+            </li>
+            <li class="citation-item">
+              <strong>Berka, K. et al.</strong> Computational studies of membrane permeability, free-energy profiles, and drug transport across phospholipid bilayers.
+              <a href="https://orcid.org/0000-0001-9472-2589" target="_blank" rel="noopener noreferrer" class="doi-link">ORCID: 0000-0001-9472-2589</a>
             </li>
           </ol>
         </div>
@@ -871,12 +989,27 @@
     </section>
   </div>
 
-  <!-- JavaScript Modules -->
-  <script src="js/physics.js"></script>
-  <script src="js/render.js"></script>
-  <script src="js/charts.js"></script>
-  <script src="js/minisims.js"></script>
-  <script src="js/controls.js"></script>
-  <script src="js/app.js"></script>
+  <!-- Accessible Contextual Help Modal -->
+  <div id="info-modal-backdrop" class="info-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title-text">
+    <div class="info-modal-card">
+      <div class="info-modal-header">
+        <div class="info-modal-title">
+          <span class="info-modal-icon" aria-hidden="true">i</span>
+          <h3 id="info-modal-title-text">Parameter Information</h3>
+        </div>
+        <button type="button" id="info-modal-close" class="btn-icon-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="info-modal-body">
+        <p id="info-modal-body-text"></p>
+        <div class="info-impact-box">
+          <strong data-i18n="help_impact_label">Effect in Simulation</strong>
+          <span id="info-modal-impact-text"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zero-build Native ES Module Entry Point -->
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -1,12 +1,14 @@
 /**
- * charts.js - Enriched Canvas Real-Time Charting Module (Dual Solutes, Dynamic Auto-Scaling & Crystallization)
- * Renders 1D Concentration Profiles C(x) & Chemical Potential u(x), Precipitates C_precip(x), Solubility Limits C_sat,
- * and Full-History Permeation Accumulation C_rec(t) & Instantaneous Flux J(t).
+ * charts.js - HiDPI Real-Time Canvas Charting Module
+ * Renders 1D Spatial Profiles C(x) & Chemical Potential u(x), Precipitates C_precip(x),
+ * Solubility Limits C_sat, and Full-History Receiver Accumulation C_rec(t) / Instantaneous Flux J(t).
+ * Uses solid (Solute A) vs. dashed (Solute B) strokes for color-vision-deficiency (CVD) accessibility.
  */
 
-class ChartEngine {
-  constructor(physics) {
+export class ChartEngine {
+  constructor(physics, i18n) {
     this.physics = physics;
+    this.i18n = i18n;
     this.profileCanvas = document.getElementById('profile-chart');
     this.profileCtx = this.profileCanvas.getContext('2d');
 
@@ -14,11 +16,100 @@ class ChartEngine {
     this.fluxCtx = this.fluxCanvas.getContext('2d');
 
     this.profileScaleMode = 'auto'; // 'auto' | 'log'
-    this.profileQuantity = 'C';     // 'C' (Concentration C(x)) | 'u' (Chemical Potential u(x) = C/K)
-    this.fluxPlotMode = 'conc';     // 'conc' (Cumulative C_rec(t)) | 'flux' (Instantaneous Flux J(t) = dC_rec/dt)
+    this.profileQuantity = 'C';     // 'C' | 'u'
+    this.fluxPlotMode = 'conc';     // 'conc' | 'flux'
+
+    this._lastSizes = new WeakMap();
+    this.setupResizeObserver();
+  }
+
+  t(key, vars) {
+    return this.i18n ? this.i18n.t(key, vars) : key;
+  }
+
+  setupResizeObserver() {
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      this.update();
+    });
+    if (this.profileCanvas && this.profileCanvas.parentElement) {
+      ro.observe(this.profileCanvas.parentElement);
+    }
+    if (this.fluxCanvas && this.fluxCanvas.parentElement) {
+      ro.observe(this.fluxCanvas.parentElement);
+    }
+  }
+
+  /**
+   * Synchronizes backing canvas resolution to CSS display size * devicePixelRatio
+   * so text and curves stay razor-sharp without horizontal distortion.
+   */
+  prepareHiDPI(canvas, ctx) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(260, Math.round(rect.width || 500));
+    const cssH = Math.max(180, Math.round(rect.height || 230));
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+
+    const prev = this._lastSizes.get(canvas);
+    if (!prev || prev.w !== targetW || prev.h !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      this._lastSizes.set(canvas, { w: targetW, h: targetH });
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: cssW, h: cssH };
+  }
+
+  syncChartHeadersDOM() {
+    const profileSub = document.getElementById('profile-chart-sub');
+    if (profileSub) {
+      if (this.profileQuantity === 'u') {
+        profileSub.textContent = this.t('chart_profile_sub_u');
+      } else if (this.physics.params.regime === 'crystallization') {
+        profileSub.textContent = this.t('chart_profile_sub_cryst');
+      } else {
+        profileSub.textContent = this.t('chart_profile_sub_dilute');
+      }
+    }
+
+    const fluxTitle = document.getElementById('flux-chart-title');
+    const fluxSub = document.getElementById('flux-chart-sub');
+    if (fluxTitle) {
+      fluxTitle.textContent = this.fluxPlotMode === 'flux'
+        ? this.t('chart_acc_title_flux')
+        : this.t('chart_acc_title_conc');
+    }
+    if (fluxSub) {
+      fluxSub.textContent = this.fluxPlotMode === 'flux'
+        ? this.t('chart_acc_sub_flux')
+        : this.t('chart_acc_sub_conc');
+    }
+
+    const lblQty = document.getElementById('profile-quantity-label');
+    if (lblQty) {
+      lblQty.textContent = this.profileQuantity === 'u'
+        ? this.t('chart_btn_plot_u')
+        : this.t('chart_btn_plot_c');
+    }
+    const lblScale = document.getElementById('profile-scale-label');
+    if (lblScale) {
+      lblScale.textContent = this.profileScaleMode === 'log'
+        ? this.t('chart_btn_scale_log')
+        : this.t('chart_btn_scale_auto');
+    }
+    const lblFlux = document.getElementById('flux-mode-label');
+    if (lblFlux) {
+      lblFlux.textContent = this.fluxPlotMode === 'flux'
+        ? this.t('chart_btn_mode_flux')
+        : this.t('chart_btn_mode_conc');
+    }
   }
 
   update() {
+    this.syncChartHeadersDOM();
     this.drawProfileChart();
     this.drawFluxChart();
   }
@@ -43,45 +134,78 @@ class ChartEngine {
         isLight: true,
         textAxis: '#334155',
         textLabel: '#0f172a',
-        textMuted: '#64748b',
-        gridLine: 'rgba(0, 0, 0, 0.09)',
-        memBg: 'rgba(14, 165, 233, 0.12)',
-        memBorder: 'rgba(14, 165, 233, 0.55)',
-        memText: '#0284c7',
+        textMuted: '#475569',
+        gridLine: 'rgba(15, 23, 42, 0.10)',
+        memBg: 'rgba(2, 132, 199, 0.10)',
+        memBorder: 'rgba(2, 132, 199, 0.50)',
+        memText: '#0369a1',
         soluteA: '#0284c7',
-        soluteAFill: 'rgba(2, 132, 199, 0.18)',
-        soluteAPrecip: 'rgba(56, 189, 248, 0.38)',
-        soluteB: '#e11d48',
-        soluteBFill: 'rgba(225, 29, 72, 0.18)',
-        soluteBPrecip: 'rgba(244, 63, 94, 0.38)',
-        accent: '#0d9488'
+        soluteAFill: 'rgba(2, 132, 199, 0.15)',
+        soluteAPrecip: 'rgba(56, 189, 248, 0.34)',
+        soluteB: '#dc2626',
+        soluteBFill: 'rgba(220, 38, 38, 0.14)',
+        soluteBPrecip: 'rgba(244, 63, 94, 0.32)',
+        accent: '#0f766e'
       };
     } else {
       return {
         isLight: false,
-        textAxis: '#e2e8f0',
+        textAxis: '#cbd5e1',
         textLabel: '#f8fafc',
-        textMuted: '#cbd5e1',
-        gridLine: 'rgba(255, 255, 255, 0.13)',
-        memBg: 'rgba(0, 242, 254, 0.10)',
-        memBorder: 'rgba(0, 242, 254, 0.45)',
+        textMuted: '#94a3b8',
+        gridLine: 'rgba(255, 255, 255, 0.11)',
+        memBg: 'rgba(0, 242, 254, 0.09)',
+        memBorder: 'rgba(0, 242, 254, 0.42)',
         memText: '#00f5d4',
         soluteA: '#38bdf8',
-        soluteAFill: 'rgba(56, 189, 248, 0.22)',
-        soluteAPrecip: 'rgba(0, 200, 255, 0.38)',
+        soluteAFill: 'rgba(56, 189, 248, 0.18)',
+        soluteAPrecip: 'rgba(0, 200, 255, 0.34)',
         soluteB: '#fb7185',
-        soluteBFill: 'rgba(251, 113, 133, 0.22)',
-        soluteBPrecip: 'rgba(255, 100, 70, 0.38)',
+        soluteBFill: 'rgba(251, 113, 133, 0.18)',
+        soluteBPrecip: 'rgba(255, 100, 70, 0.34)',
         accent: '#2dd4bf'
       };
     }
   }
 
+  drawLegendRow(ctx, tc, w, padR, y, viewSolute) {
+    ctx.save();
+    ctx.font = '600 10.5px Inter, sans-serif';
+    ctx.textAlign = 'left';
+
+    const items = [];
+    if (viewSolute === 'A' || viewSolute === 'both') {
+      items.push({ label: this.t('chart_solute_A'), color: tc.soluteA, dashed: false });
+    }
+    if (viewSolute === 'B' || viewSolute === 'both') {
+      items.push({ label: this.t('chart_solute_B'), color: tc.soluteB, dashed: true });
+    }
+
+    let cursorX = w - padR;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      const textW = ctx.measureText(it.label).width;
+      const startX = cursorX - textW - 22;
+
+      ctx.strokeStyle = it.color;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash(it.dashed ? [5, 3] : []);
+      ctx.beginPath();
+      ctx.moveTo(startX, y - 3.5);
+      ctx.lineTo(startX + 16, y - 3.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = it.color;
+      ctx.fillText(it.label, startX + 20, y);
+      cursorX = startX - 12;
+    }
+    ctx.restore();
+  }
+
   drawProfileChart() {
     const ctx = this.profileCtx;
-    const w = this.profileCanvas.width;
-    const h = this.profileCanvas.height;
-
+    const { w, h } = this.prepareHiDPI(this.profileCanvas, ctx);
     ctx.clearRect(0, 0, w, h);
 
     const tc = this.getThemeColors();
@@ -99,34 +223,41 @@ class ChartEngine {
     const satA = params.soluteA.solubilityLimit || 1.2;
     const satB = params.soluteB.solubilityLimit || 0.6;
 
-    const padL = 48;
-    const padR = 16;
-    const padT = 38;
-    const padB = 28;
+    const padL = 46;
+    const padR = 14;
+    const padT = 36;
+    const padB = 26;
 
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
 
-    // Calculate maximum concentration based on active view mode (including precipitate fraction)
-    let maxValA = 0.01, maxValB = 0.01;
+    // Smart Auto-Fit Y: scale primarily to free concentration + bulk precipitate
+    // so a narrow 1-cell cake spike at the membrane wall does not crush the C(x) profile.
+    let maxFreeA = 0.05, maxFreeB = 0.05;
+    let maxTotBulkA = 0.05, maxTotBulkB = 0.05;
     for (let x = 0; x < nx; x++) {
-      const totA = profileA[x] + (isCryst && precipA ? precipA[x] : 0);
-      const totB = profileB[x] + (isCryst && precipB ? precipB[x] : 0);
-      if (totA > maxValA) maxValA = totA;
-      if (totB > maxValB) maxValB = totB;
+      if (profileA[x] > maxFreeA) maxFreeA = profileA[x];
+      if (profileB[x] > maxFreeB) maxFreeB = profileB[x];
+      const isCakeWall = (x >= memStart - 2 && x <= memStart);
+      if (!isCakeWall) {
+        const totA = profileA[x] + (isCryst && precipA ? precipA[x] : 0);
+        const totB = profileB[x] + (isCryst && precipB ? precipB[x] : 0);
+        if (totA > maxTotBulkA) maxTotBulkA = totA;
+        if (totB > maxTotBulkB) maxTotBulkB = totB;
+      }
     }
+
+    let maxValA = Math.max(maxFreeA, maxTotBulkA);
+    let maxValB = Math.max(maxFreeB, maxTotBulkB);
     if (isCryst) {
-      if (satA > maxValA) maxValA = satA;
-      if (satB > maxValB) maxValB = satB;
+      maxValA = Math.max(maxValA, satA);
+      maxValB = Math.max(maxValB, satB);
     }
 
     let maxY = 1.0;
     if (this.profileScaleMode === 'auto') {
-      if (viewSolute === 'A') maxY = Math.max(0.1, Math.ceil(maxValA * 1.15 * 20) / 20);
-      else if (viewSolute === 'B') maxY = Math.max(0.1, Math.ceil(maxValB * 1.15 * 20) / 20);
-      else maxY = Math.max(0.1, Math.ceil(Math.max(maxValA, maxValB) * 1.15 * 20) / 20);
-    } else if (this.profileScaleMode === 'log') {
-      maxY = 1.0; // Log scale maps log10(C) from -3.0 to +0.8
+      const refMax = viewSolute === 'A' ? maxValA : (viewSolute === 'B' ? maxValB : Math.max(maxValA, maxValB));
+      maxY = Math.max(0.2, Math.ceil(refMax * 1.15 * 20) / 20);
     }
 
     // Background grid & Y-axis labels
@@ -142,16 +273,16 @@ class ChartEngine {
       ctx.lineTo(w - padR, yPos);
       ctx.stroke();
 
-      ctx.font = '500 11px JetBrains Mono, monospace';
+      ctx.font = '500 10px JetBrains Mono, monospace';
       ctx.fillStyle = tc.textAxis;
       ctx.textAlign = 'right';
 
       if (this.profileScaleMode === 'log') {
         const logVal = -3.0 + frac * 3.8;
-        ctx.fillText(logVal.toFixed(1), padL - 6, yPos + 4);
+        ctx.fillText(logVal.toFixed(1), padL - 6, yPos + 3.5);
       } else {
         const v = frac * maxY;
-        ctx.fillText(v >= 10 ? v.toFixed(0) : v.toFixed(2), padL - 6, yPos + 4);
+        ctx.fillText(v >= 10 ? v.toFixed(0) : v.toFixed(2), padL - 6, yPos + 3.5);
       }
     }
 
@@ -164,40 +295,34 @@ class ChartEngine {
     ctx.strokeStyle = tc.memBorder;
     ctx.strokeRect(memX1, padT, memX2 - memX1, plotH);
 
-    // Row 1: Chamber Region Labels (above chart)
-    ctx.font = '600 11px Inter, sans-serif';
+    // Row 1: Chamber Region Labels
+    ctx.font = '600 10.5px Inter, sans-serif';
     ctx.fillStyle = tc.textMuted;
     ctx.textAlign = 'center';
-    ctx.fillText('DONOR', (padL + memX1) / 2, 14);
+    ctx.fillText(this.t('chart_donor_lbl'), (padL + memX1) / 2, 13);
     ctx.fillStyle = tc.memText;
-    ctx.fillText('MEMBRANE', (memX1 + memX2) / 2, 14);
+    ctx.fillText(this.t('chart_membrane_lbl'), (memX1 + memX2) / 2, 13);
     ctx.fillStyle = tc.textMuted;
-    ctx.fillText('RECEIVER', (memX2 + w - padR) / 2, 14);
+    ctx.fillText(this.t('chart_receiver_lbl'), (memX2 + w - padR) / 2, 13);
 
-    // Row 2: Y-axis title / units on the left, Solute Legend on the right
+    // Row 2: Y-axis title & CVD-friendly Legend
     ctx.font = '500 10px JetBrains Mono, monospace';
     ctx.fillStyle = tc.textMuted;
     ctx.textAlign = 'left';
     const unitLabel = isPotentialMode
       ? (this.profileScaleMode === 'log' ? 'u(x) (log₁₀)' : 'u(x)=C/K [mM]')
       : (this.profileScaleMode === 'log' ? 'C(x) (log₁₀)' : 'C(x) [mM]');
-    ctx.fillText(unitLabel, padL, 30);
+    ctx.fillText(unitLabel, padL, 29);
 
-    // Solute Legend
-    ctx.font = '600 11px Inter, sans-serif';
-    ctx.textAlign = 'right';
-    if (viewSolute === 'A' || viewSolute === 'both') {
-      ctx.fillStyle = tc.soluteA;
-      ctx.fillText('\u25A0 Solute A', w - padR - (viewSolute === 'both' ? 76 : 0), 30);
-    }
-    if (viewSolute === 'B' || viewSolute === 'both') {
-      ctx.fillStyle = tc.soluteB;
-      ctx.fillText('\u25A0 Solute B', w - padR, 30);
-    }
+    this.drawLegendRow(ctx, tc, w, padR, 29, viewSolute);
 
-    // Render dashed horizontal lines for Solubility Limits C_sat in crystallization regime
+    // Dashed horizontal Solubility Limit lines (placed in Receiver side to avoid overlapping donor curves)
     if (isCryst && this.profileScaleMode !== 'log') {
-      const drawSatLine = (satVal, color, label) => {
+      const yA = padT + plotH * (1.0 - Math.min(1.0, satA / maxY));
+      const yB = padT + plotH * (1.0 - Math.min(1.0, satB / maxY));
+      const labelsClose = Math.abs(yA - yB) < 13;
+
+      const drawSatLine = (satVal, color, label, yOffset) => {
         if (satVal <= maxY && satVal >= 0) {
           const yPos = padT + plotH * (1.0 - (satVal / maxY));
           ctx.save();
@@ -209,25 +334,23 @@ class ChartEngine {
           ctx.lineTo(w - padR, yPos);
           ctx.stroke();
 
-          ctx.font = '500 9px JetBrains Mono, monospace';
+          ctx.font = '600 9px JetBrains Mono, monospace';
           ctx.fillStyle = color;
-          ctx.textAlign = 'left';
-          ctx.fillText(label, padL + 6, yPos - 3);
+          ctx.textAlign = 'right';
+          ctx.fillText(label, w - padR - 4, yPos + yOffset);
           ctx.restore();
         }
       };
 
       if (viewSolute === 'A' || viewSolute === 'both') {
-        drawSatLine(satA, 'rgba(0, 119, 255, 0.7)', `C_sat,A = ${satA.toFixed(2)} mM`);
+        drawSatLine(satA, tc.soluteA, `C_sat,A=${satA.toFixed(2)}`, labelsClose && satA >= satB ? -3 : -3);
       }
       if (viewSolute === 'B' || viewSolute === 'both') {
-        drawSatLine(satB, 'rgba(255, 51, 68, 0.7)', `C_sat,B = ${satB.toFixed(2)} mM`);
+        drawSatLine(satB, tc.soluteB, `C_sat,B=${satB.toFixed(2)}`, labelsClose && satB < satA ? 10 : -3);
       }
     }
 
-    // Helper to draw profile curves (both free monomer and precipitate solid fraction)
-    const drawCurveAndPrecip = (freeProfile, precipProfile, color, fillColor, precipColor) => {
-      // 1. Draw solid crystal precipitate layer (if any)
+    const drawCurveAndPrecip = (freeProfile, precipProfile, color, fillColor, precipColor, dashed) => {
       if (isCryst && precipProfile && this.profileScaleMode !== 'log') {
         ctx.save();
         ctx.fillStyle = precipColor;
@@ -251,10 +374,10 @@ class ChartEngine {
         ctx.restore();
       }
 
-      // 2. Draw free dissolved concentration (or chemical potential) line
       ctx.save();
       ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash(dashed ? [7, 4] : []);
       ctx.beginPath();
 
       for (let x = 0; x < nx; x++) {
@@ -275,6 +398,7 @@ class ChartEngine {
       }
       ctx.stroke();
 
+      ctx.setLineDash([]);
       ctx.lineTo(padL + plotW, padT + plotH);
       ctx.lineTo(padL, padT + plotH);
       ctx.closePath();
@@ -284,24 +408,22 @@ class ChartEngine {
     };
 
     if (viewSolute === 'A' || viewSolute === 'both') {
-      drawCurveAndPrecip(profileA, precipA, tc.soluteA, tc.soluteAFill, tc.soluteAPrecip);
+      drawCurveAndPrecip(profileA, precipA, tc.soluteA, tc.soluteAFill, tc.soluteAPrecip, false);
     }
     if (viewSolute === 'B' || viewSolute === 'both') {
-      drawCurveAndPrecip(profileB, precipB, tc.soluteB, tc.soluteBFill, tc.soluteBPrecip);
+      drawCurveAndPrecip(profileB, precipB, tc.soluteB, tc.soluteBFill, tc.soluteBPrecip, true);
     }
 
     // X-axis label
-    ctx.font = '500 11px Inter, sans-serif';
+    ctx.font = '500 10.5px Inter, sans-serif';
     ctx.fillStyle = tc.textAxis;
     ctx.textAlign = 'center';
-    ctx.fillText('Position along membrane axis (x)', padL + plotW / 2, h - 8);
+    ctx.fillText(this.t('chart_xaxis_pos'), padL + plotW / 2, h - 6);
   }
 
   drawFluxChart() {
     const ctx = this.fluxCtx;
-    const w = this.fluxCanvas.width;
-    const h = this.fluxCanvas.height;
-
+    const { w, h } = this.prepareHiDPI(this.fluxCanvas, ctx);
     ctx.clearRect(0, 0, w, h);
 
     const tc = this.getThemeColors();
@@ -311,15 +433,31 @@ class ChartEngine {
     const keyB = isFluxRateMode ? 'fluxB' : 'concB';
 
     const padL = 52;
-    const padR = 16;
-    const padT = 38;
+    const padR = 14;
+    const padT = 36;
     const padB = 28;
 
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
 
+    // Row 1: Header
+    ctx.font = '600 10.5px Inter, sans-serif';
+    ctx.fillStyle = tc.accent;
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      isFluxRateMode ? this.t('chart_acc_title_flux') : this.t('chart_acc_title_conc'),
+      padL,
+      13
+    );
+
+    // Row 2: Units & Legend
+    ctx.font = '500 10px JetBrains Mono, monospace';
+    ctx.fillStyle = tc.textMuted;
+    ctx.textAlign = 'left';
+    ctx.fillText(isFluxRateMode ? 'J(t) = dC/dt [mM/s]' : 'C_rec(t) [mM]', padL, 29);
+    this.drawLegendRow(ctx, tc, w, padR, 29, viewSolute);
+
     if (fluxHistory.length < 2) {
-      // Empty grid
       ctx.strokeStyle = tc.gridLine;
       ctx.lineWidth = 1;
       for (let v = 0; v <= 1.0; v += 0.25) {
@@ -329,11 +467,17 @@ class ChartEngine {
         ctx.lineTo(w - padR, yPos);
         ctx.stroke();
       }
+      ctx.font = '500 10px JetBrains Mono, monospace';
+      ctx.fillStyle = tc.textAxis;
+      ctx.textAlign = 'right';
+      ctx.fillText('0', padL - 6, padT + plotH + 3.5);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = tc.accent;
+      ctx.fillText(this.t('chart_total_time', { t: '0.0s' }), padL + plotW / 2, h - 4);
       return;
     }
 
-    // Dynamic Auto-Scaling across entire cumulative time history from t = 0
-    let maxValA = 1e-4, maxValB = 1e-4;
+    let maxValA = 1e-5, maxValB = 1e-5;
     for (let i = 0; i < fluxHistory.length; i++) {
       const vA = fluxHistory[i][keyA] || 0;
       const vB = fluxHistory[i][keyB] || 0;
@@ -345,9 +489,8 @@ class ChartEngine {
     if (viewSolute === 'B') rawMax = maxValB;
     else if (viewSolute === 'both') rawMax = Math.max(maxValA, maxValB);
 
-    const maxFluxY = Math.max(1e-4, rawMax * 1.2);
+    const maxFluxY = Math.max(1e-5, rawMax * 1.2);
 
-    // Grid lines & Y-axis labels
     ctx.strokeStyle = tc.gridLine;
     ctx.lineWidth = 1;
 
@@ -361,46 +504,22 @@ class ChartEngine {
       ctx.lineTo(w - padR, yPos);
       ctx.stroke();
 
-      ctx.font = '500 10px JetBrains Mono, monospace';
+      ctx.font = '500 9.5px JetBrains Mono, monospace';
       ctx.fillStyle = tc.textAxis;
       ctx.textAlign = 'right';
       const labelStr = v === 0 ? '0' : (v < 0.01 ? v.toExponential(1) : (v < 0.1 ? v.toFixed(3) : v.toFixed(2)));
-      ctx.fillText(labelStr, padL - 6, yPos + 4);
+      ctx.fillText(labelStr, padL - 6, yPos + 3.5);
     }
 
-    // Row 1: Header title
-    ctx.font = '600 11px Inter, sans-serif';
-    ctx.fillStyle = tc.accent;
-    ctx.textAlign = 'left';
-    ctx.fillText(isFluxRateMode ? 'Instantaneous Permeation Flux J(t)' : 'Receiver Chamber Accumulation C_rec(t)', padL, 14);
-
-    // Row 2: Concentration Axis Unit (left) & Solute Legend (right)
-    ctx.font = '500 10px JetBrains Mono, monospace';
-    ctx.fillStyle = tc.textMuted;
-    ctx.textAlign = 'left';
-    ctx.fillText(isFluxRateMode ? 'J(t) = dC/dt [mM/s]' : 'C_receiver(t) [mM]', padL, 30);
-
-    // Legend Indicators
-    ctx.font = '600 11px Inter, sans-serif';
-    ctx.textAlign = 'right';
-    if (viewSolute === 'A' || viewSolute === 'both') {
-      ctx.fillStyle = tc.soluteA;
-      ctx.fillText('\u25A0 Solute A', w - padR - (viewSolute === 'both' ? 76 : 0), 30);
-    }
-    if (viewSolute === 'B' || viewSolute === 'both') {
-      ctx.fillStyle = tc.soluteB;
-      ctx.fillText('\u25A0 Solute B', w - padR, 30);
-    }
-
-    // Full history from t = 0 to latestTime so early lag phase and spring burst are always visible
     const latestTime = Math.max(1.0, timeHistory[timeHistory.length - 1] || 1.0);
     const timeSpan = Math.max(5.0, latestTime);
     const startTime = 0.0;
 
-    const drawFluxSeries = (key, color, fillColor) => {
+    const drawFluxSeries = (key, color, fillColor, dashed) => {
       ctx.save();
       ctx.strokeStyle = color;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.3;
+      ctx.setLineDash(dashed ? [7, 4] : []);
       ctx.beginPath();
 
       const n = fluxHistory.length;
@@ -423,6 +542,7 @@ class ChartEngine {
       }
       if (startedPlot) ctx.stroke();
 
+      ctx.setLineDash([]);
       ctx.lineTo(lastPx, padT + plotH);
       ctx.lineTo(padL, padT + plotH);
       ctx.closePath();
@@ -432,15 +552,14 @@ class ChartEngine {
     };
 
     if (viewSolute === 'A' || viewSolute === 'both') {
-      drawFluxSeries(keyA, tc.soluteA, tc.soluteAFill);
+      drawFluxSeries(keyA, tc.soluteA, tc.soluteAFill, false);
     }
     if (viewSolute === 'B' || viewSolute === 'both') {
-      drawFluxSeries(keyB, tc.soluteB, tc.soluteBFill);
+      drawFluxSeries(keyB, tc.soluteB, tc.soluteBFill, true);
     }
 
-    // X-axis Time Ticks from 0 to timeSpan
     const numTicks = 5;
-    ctx.font = '500 10px JetBrains Mono, monospace';
+    ctx.font = '500 9.5px JetBrains Mono, monospace';
     ctx.fillStyle = tc.textAxis;
 
     for (let k = 0; k < numTicks; k++) {
@@ -455,12 +574,16 @@ class ChartEngine {
       ctx.stroke();
 
       ctx.textAlign = k === 0 ? 'left' : (k === numTicks - 1 ? 'right' : 'center');
-      ctx.fillText(this.formatTimeScale(tickTime, timeSpan), tx, padT + plotH + 15);
+      ctx.fillText(this.formatTimeScale(tickTime, timeSpan), tx, padT + plotH + 13);
     }
 
-    ctx.font = '600 11px Inter, sans-serif';
+    ctx.font = '600 10.5px Inter, sans-serif';
     ctx.fillStyle = tc.accent;
     ctx.textAlign = 'center';
-    ctx.fillText(`Total Time: ${this.formatTimeScale(latestTime, latestTime)}`, padL + plotW / 2, h - 3);
+    ctx.fillText(
+      this.t('chart_total_time', { t: this.formatTimeScale(latestTime, latestTime) }),
+      padL + plotW / 2,
+      h - 3
+    );
   }
 }

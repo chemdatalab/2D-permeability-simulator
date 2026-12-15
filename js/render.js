@@ -1,30 +1,33 @@
 /**
  * render.js - 2D Membrane Permeability Visualizer & Canvas Render Engine (Dual-Solute & Crystallization)
- * Implements dynamically normalized Blue/Red composite heatmaps, marching isolines, discrete solute particles,
- * lipid bilayer structure, and sparkling crystalline precipitates & membrane cake layers.
+ * Implements dynamically normalized Blue/Red composite heatmaps, marching isolines, sprite-cached
+ * discrete solute particles, lipid bilayer animation, and crystalline precipitates & membrane cake layers.
  */
 
-class RenderEngine {
-  constructor(canvasId, physics) {
+export class RenderEngine {
+  constructor(canvasId, physics, i18n) {
     this.canvas = document.getElementById(canvasId);
     this.ctx = this.canvas.getContext('2d');
     this.physics = physics;
+    this.i18n = i18n;
 
-    this.viewMode = 'macro'; // 'macro' or 'micro'
-    this.colorPaletteName = 'thermal';
+    this.viewMode = 'macro'; // 'macro' | 'micro'
     this.showIsolines = true;
-    this.showParticles = true;
+    this.showParticles = false; // Clean default in Heatmap view; toggled on automatically or by user
+    this.dirty = true;
 
-    // Canvas dimensions
     this.width = this.canvas.width;
     this.height = this.canvas.height;
 
-    // Offscreen buffer for heatmap pixel rendering
     this.imgData = this.ctx.createImageData(this.width, this.height);
 
-    // Precomputed colormaps for single-solute and dual-solute rendering
     this.colormaps = {};
     this.initColormaps();
+    this.initParticleSprites();
+  }
+
+  markDirty() {
+    this.dirty = true;
   }
 
   initColormaps() {
@@ -44,30 +47,6 @@ class RenderEngine {
       { r: 255, g: 90, b: 0 },
       { r: 255, g: 210, b: 120 },
       { r: 255, g: 255, b: 255 }
-    ]);
-
-    this.colormaps.viridis = this.generateColormap([
-      { r: 68, g: 1, b: 84 },
-      { r: 59, g: 82, b: 139 },
-      { r: 33, g: 145, b: 140 },
-      { r: 94, g: 201, b: 98 },
-      { r: 253, g: 231, b: 37 }
-    ]);
-
-    this.colormaps.plasma = this.generateColormap([
-      { r: 13, g: 8, b: 135 },
-      { r: 126, g: 3, b: 168 },
-      { r: 204, g: 71, b: 120 },
-      { r: 248, g: 149, b: 64 },
-      { r: 240, g: 249, b: 33 }
-    ]);
-
-    this.colormaps.thermal = this.generateColormap([
-      { r: 8, g: 10, b: 18 },
-      { r: 160, g: 20, b: 30 },
-      { r: 245, g: 100, b: 20 },
-      { r: 255, g: 200, b: 30 },
-      { r: 255, g: 255, b: 240 }
     ]);
   }
 
@@ -92,7 +71,42 @@ class RenderEngine {
     return cmap;
   }
 
-  // Dynamic reference maximum concentration so heatmap and isolines never saturate at 1.0 mM
+  /**
+   * Pre-render offscreen radial glow sprites for Solute A and Solute B particles
+   * to avoid allocating thousands of CanvasGradient objects every frame.
+   */
+  initParticleSprites() {
+    const makeSprite = (midColor, edgeColor, ringColor) => {
+      const size = 24;
+      const half = size / 2;
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const octx = off.getContext('2d');
+
+      const grad = octx.createRadialGradient(half, half, 0, half, half, half - 1);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.45, midColor);
+      grad.addColorStop(1, edgeColor);
+
+      octx.fillStyle = grad;
+      octx.beginPath();
+      octx.arc(half, half, half - 1, 0, Math.PI * 2);
+      octx.fill();
+
+      octx.strokeStyle = ringColor;
+      octx.lineWidth = 1.4;
+      octx.beginPath();
+      octx.arc(half, half, (half - 1) * 0.42, 0, Math.PI * 2);
+      octx.stroke();
+
+      return off;
+    };
+
+    this.spriteA = makeSprite('#0077ff', 'rgba(0, 119, 255, 0)', 'rgba(0, 200, 255, 0.85)');
+    this.spriteB = makeSprite('#ff3344', 'rgba(255, 51, 68, 0)', 'rgba(255, 160, 170, 0.85)');
+  }
+
   getSoluteReferenceMax(soluteKey = 'A') {
     const { params } = this.physics;
     const spec = soluteKey === 'B' ? params.soluteB : params.soluteA;
@@ -110,16 +124,17 @@ class RenderEngine {
       this.renderMacroHeatmap();
       this.renderMembraneOverlay();
       if (this.showIsolines) this.renderIsolines();
-      if (this.showParticles) this.renderParticles();
+      if (this.showParticles) this.renderParticles(0.75);
       this.renderCrystalsAndCaking();
     } else {
       this.renderMicroView();
-      if (this.showParticles) this.renderParticles();
+      if (this.showParticles) this.renderParticles(0.95);
       this.renderCrystalsAndCaking();
     }
 
     this.renderChannelOverlay();
     this.renderPersistentSourcesSinks();
+    this.dirty = false;
   }
 
   renderMacroHeatmap() {
@@ -140,6 +155,8 @@ class RenderEngine {
       const y0 = Math.floor(gy);
       const y1 = Math.min(ny - 1, y0 + 1);
       const wy = gy - y0;
+      const row0 = y0 * nx;
+      const row1 = y1 * nx;
 
       for (let px = 0; px < this.width; px++) {
         const gx = px * scaleX;
@@ -147,46 +164,47 @@ class RenderEngine {
         const x1 = Math.min(nx - 1, x0 + 1);
         const wx = gx - x0;
 
-        // Interpolate Solute A concentration
-        const cA00 = C_A[y0 * nx + x0];
-        const cA10 = C_A[y0 * nx + x1];
-        const cA01 = C_A[y1 * nx + x0];
-        const cA11 = C_A[y1 * nx + x1];
-        const rawA = (cA00 + wx * (cA10 - cA00)) + wy * ((cA01 + wx * (cA11 - cA01)) - (cA00 + wx * (cA10 - cA00)));
-        const valA = Math.max(0, Math.min(1.0, rawA / maxRefA));
-
-        // Interpolate Solute B concentration
-        const cB00 = C_B[y0 * nx + x0];
-        const cB10 = C_B[y0 * nx + x1];
-        const cB01 = C_B[y1 * nx + x0];
-        const cB11 = C_B[y1 * nx + x1];
-        const rawB = (cB00 + wx * (cB10 - cB00)) + wy * ((cB01 + wx * (cB11 - cB01)) - (cB00 + wx * (cB10 - cB00)));
-        const valB = Math.max(0, Math.min(1.0, rawB / maxRefB));
-
         const pIdx = (py * this.width + px) * 4;
 
         if (viewSolute === 'A') {
-          const lutIdx = Math.floor(valA * 255);
-          data[pIdx + 0] = cmapA[lutIdx * 4 + 0];
-          data[pIdx + 1] = cmapA[lutIdx * 4 + 1];
-          data[pIdx + 2] = cmapA[lutIdx * 4 + 2];
+          const c00 = C_A[row0 + x0], c10 = C_A[row0 + x1];
+          const c01 = C_A[row1 + x0], c11 = C_A[row1 + x1];
+          const top = c00 + wx * (c10 - c00);
+          const bot = c01 + wx * (c11 - c01);
+          const valA = Math.max(0, Math.min(1.0, (top + wy * (bot - top)) / maxRefA));
+          const lutIdx = Math.floor(valA * 255) * 4;
+          data[pIdx + 0] = cmapA[lutIdx + 0];
+          data[pIdx + 1] = cmapA[lutIdx + 1];
+          data[pIdx + 2] = cmapA[lutIdx + 2];
         } else if (viewSolute === 'B') {
-          const lutIdx = Math.floor(valB * 255);
-          data[pIdx + 0] = cmapB[lutIdx * 4 + 0];
-          data[pIdx + 1] = cmapB[lutIdx * 4 + 1];
-          data[pIdx + 2] = cmapB[lutIdx * 4 + 2];
+          const c00 = C_B[row0 + x0], c10 = C_B[row0 + x1];
+          const c01 = C_B[row1 + x0], c11 = C_B[row1 + x1];
+          const top = c00 + wx * (c10 - c00);
+          const bot = c01 + wx * (c11 - c01);
+          const valB = Math.max(0, Math.min(1.0, (top + wy * (bot - top)) / maxRefB));
+          const lutIdx = Math.floor(valB * 255) * 4;
+          data[pIdx + 0] = cmapB[lutIdx + 0];
+          data[pIdx + 1] = cmapB[lutIdx + 1];
+          data[pIdx + 2] = cmapB[lutIdx + 2];
         } else {
-          // Both Overlay: Composite Red (B) + Blue (A) color channels
-          const lutA = Math.floor(valA * 255);
-          const lutB = Math.floor(valB * 255);
+          const cA00 = C_A[row0 + x0], cA10 = C_A[row0 + x1];
+          const cA01 = C_A[row1 + x0], cA11 = C_A[row1 + x1];
+          const topA = cA00 + wx * (cA10 - cA00);
+          const botA = cA01 + wx * (cA11 - cA01);
+          const valA = Math.max(0, Math.min(1.0, (topA + wy * (botA - topA)) / maxRefA));
 
-          const r = Math.min(255, Math.round(cmapB[lutB * 4 + 0] * 1.0 + cmapA[lutA * 4 + 0] * 0.2));
-          const g = Math.min(255, Math.round(cmapA[lutA * 4 + 1] * 0.5 + cmapB[lutB * 4 + 1] * 0.4));
-          const b = Math.min(255, Math.round(cmapA[lutA * 4 + 2] * 1.0 + cmapB[lutB * 4 + 2] * 0.15));
+          const cB00 = C_B[row0 + x0], cB10 = C_B[row0 + x1];
+          const cB01 = C_B[row1 + x0], cB11 = C_B[row1 + x1];
+          const topB = cB00 + wx * (cB10 - cB00);
+          const botB = cB01 + wx * (cB11 - cB01);
+          const valB = Math.max(0, Math.min(1.0, (topB + wy * (botB - topB)) / maxRefB));
 
-          data[pIdx + 0] = r;
-          data[pIdx + 1] = g;
-          data[pIdx + 2] = b;
+          const lutA = Math.floor(valA * 255) * 4;
+          const lutB = Math.floor(valB * 255) * 4;
+
+          data[pIdx + 0] = Math.min(255, Math.round(cmapB[lutB + 0] * 0.95 + cmapA[lutA + 0] * 0.15));
+          data[pIdx + 1] = Math.min(255, Math.round(cmapA[lutA + 1] * 0.48 + cmapB[lutB + 1] * 0.35));
+          data[pIdx + 2] = Math.min(255, Math.round(cmapA[lutA + 2] * 0.95 + cmapB[lutB + 2] * 0.15));
         }
         data[pIdx + 3] = 255;
       }
@@ -202,10 +220,10 @@ class RenderEngine {
     const memWidth = x2 - x1;
 
     this.ctx.save();
-    this.ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+    this.ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
     this.ctx.fillRect(x1, 0, memWidth, this.height);
 
-    this.ctx.strokeStyle = 'rgba(0, 242, 254, 0.6)';
+    this.ctx.strokeStyle = 'rgba(0, 242, 254, 0.65)';
     this.ctx.lineWidth = 2;
     this.ctx.setLineDash([6, 4]);
 
@@ -229,9 +247,9 @@ class RenderEngine {
 
     this.ctx.save();
 
-    // 1. Draw geometric shimmering micro-crystals throughout bulk liquid where precipitate exists
-    for (let y = 1; y < ny - 1; y += 2) {
-      for (let x = 1; x < nx - 1; x += 2) {
+    // 1. Shimmering micro-crystals where precipitate exists (sampled cleanly on step-3 grid to avoid clutter)
+    for (let y = 1; y < ny - 1; y += 3) {
+      for (let x = 1; x < nx - 1; x += 3) {
         const idx = y * nx + x;
         const pA = C_precip_A[idx];
         const pB = C_precip_B[idx];
@@ -239,19 +257,18 @@ class RenderEngine {
         const cx = (x + 0.5) * cellW;
         const cy = (y + 0.5) * cellH;
 
-        if ((viewSolute === 'A' || viewSolute === 'both') && pA > 0.03) {
-          const sz = Math.min(7.0, 2.5 + pA * 3.5);
-          const shimmer = Math.sin(time * 5.0 + x * 0.7 + y * 0.9) * 0.25 + 0.75;
+        if ((viewSolute === 'A' || viewSolute === 'both') && pA > 0.04) {
+          const sz = Math.min(6.5, 2.4 + pA * 3.0);
+          const shimmer = Math.sin(time * 4.5 + x * 0.7 + y * 0.9) * 0.22 + 0.78;
 
           this.ctx.save();
           this.ctx.translate(cx, cy);
-          this.ctx.rotate(x * 0.5 + y * 0.8 + time * 0.2);
+          this.ctx.rotate(x * 0.5 + y * 0.8 + time * 0.15);
 
-          this.ctx.fillStyle = `rgba(220, 245, 255, ${0.85 * shimmer})`;
-          this.ctx.strokeStyle = `rgba(0, 180, 255, ${0.9 * shimmer})`;
-          this.ctx.lineWidth = 1.2;
+          this.ctx.fillStyle = `rgba(225, 248, 255, ${0.88 * shimmer})`;
+          this.ctx.strokeStyle = `rgba(0, 180, 255, ${0.92 * shimmer})`;
+          this.ctx.lineWidth = 1.1;
 
-          // Diamond / Rhombus crystal geometry
           this.ctx.beginPath();
           this.ctx.moveTo(0, -sz);
           this.ctx.lineTo(sz * 0.65, 0);
@@ -260,21 +277,20 @@ class RenderEngine {
           this.ctx.closePath();
           this.ctx.fill();
           this.ctx.stroke();
-
           this.ctx.restore();
         }
 
-        if ((viewSolute === 'B' || viewSolute === 'both') && pB > 0.03) {
-          const sz = Math.min(6.5, 2.2 + pB * 3.2);
-          const shimmer = Math.cos(time * 6.0 + x * 1.1 + y * 0.6) * 0.25 + 0.75;
+        if ((viewSolute === 'B' || viewSolute === 'both') && pB > 0.04) {
+          const sz = Math.min(6.0, 2.1 + pB * 2.8);
+          const shimmer = Math.cos(time * 5.2 + x * 1.1 + y * 0.6) * 0.22 + 0.78;
 
           this.ctx.save();
           this.ctx.translate(cx + 2, cy - 2);
-          this.ctx.rotate(-x * 0.4 + y * 0.7 - time * 0.3);
+          this.ctx.rotate(-x * 0.4 + y * 0.7 - time * 0.2);
 
-          this.ctx.fillStyle = `rgba(255, 220, 220, ${0.85 * shimmer})`;
-          this.ctx.strokeStyle = `rgba(255, 60, 80, ${0.9 * shimmer})`;
-          this.ctx.lineWidth = 1.2;
+          this.ctx.fillStyle = `rgba(255, 225, 225, ${0.88 * shimmer})`;
+          this.ctx.strokeStyle = `rgba(255, 70, 90, ${0.92 * shimmer})`;
+          this.ctx.lineWidth = 1.1;
 
           this.ctx.beginPath();
           this.ctx.moveTo(0, -sz * 0.9);
@@ -285,28 +301,26 @@ class RenderEngine {
           this.ctx.closePath();
           this.ctx.fill();
           this.ctx.stroke();
-
           this.ctx.restore();
         }
       }
     }
 
-    // 2. Draw Membrane Cake Layer (Surface Fouling Crust) on donor-membrane wall
+    // 2. Membrane Cake Layer (Surface Fouling Crust) on donor-membrane wall
     const memX1 = (memStart / nx) * this.width;
     const totalCake = this.physics.getSurfaceCakeConcentration(viewSolute);
 
     if (totalCake > 0.03) {
-      const crustThickness = Math.min(18, 4 + totalCake * 8);
+      const crustThickness = Math.min(18, 4 + totalCake * 6);
 
       const grad = this.ctx.createLinearGradient(memX1 - crustThickness, 0, memX1, 0);
       grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
       grad.addColorStop(0.5, 'rgba(200, 240, 255, 0.55)');
-      grad.addColorStop(1, 'rgba(255, 255, 255, 0.90)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0.92)');
 
       this.ctx.fillStyle = grad;
       this.ctx.fillRect(memX1 - crustThickness, 0, crustThickness, this.height);
 
-      // Crystalline texture facets along crust
       this.ctx.fillStyle = '#ffffff';
       for (let y = 6; y < this.height; y += 10) {
         const dotX = memX1 - ((y * 7) % Math.max(2, Math.floor(crustThickness)));
@@ -331,7 +345,7 @@ class RenderEngine {
 
     const renderGridIsolines = (grid, maxRef, strokeColor) => {
       this.ctx.strokeStyle = strokeColor;
-      for (let f of normLevels) {
+      for (const f of normLevels) {
         const level = f * maxRef;
         this.ctx.beginPath();
         for (let y = 0; y < ny - 1; y += 2) {
@@ -353,10 +367,10 @@ class RenderEngine {
     };
 
     if (viewSolute === 'A' || viewSolute === 'both') {
-      renderGridIsolines(C_A, maxRefA, 'rgba(0, 180, 255, 0.55)');
+      renderGridIsolines(C_A, maxRefA, 'rgba(0, 200, 255, 0.55)');
     }
     if (viewSolute === 'B' || viewSolute === 'both') {
-      renderGridIsolines(C_B, maxRefB, 'rgba(255, 60, 80, 0.55)');
+      renderGridIsolines(C_B, maxRefB, 'rgba(255, 80, 100, 0.55)');
     }
 
     this.ctx.restore();
@@ -378,11 +392,11 @@ class RenderEngine {
         const cy = (y + 0.5) * cellH;
 
         if ((viewSolute !== 'B' && mA === 0) || (viewSolute !== 'A' && mB === 0)) {
-          this.ctx.strokeStyle = 'rgba(0, 245, 212, 0.65)';
+          this.ctx.strokeStyle = 'rgba(0, 245, 212, 0.7)';
           this.ctx.lineWidth = 1;
           this.ctx.strokeRect(cx - cellW, cy - cellH, cellW * 2, cellH * 2);
         } else if ((viewSolute !== 'B' && mA === 1) || (viewSolute !== 'A' && mB === 1)) {
-          this.ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+          this.ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
           this.ctx.fillRect(cx - cellW, cy - cellH, cellW * 2, cellH * 2);
         }
       }
@@ -390,54 +404,48 @@ class RenderEngine {
     this.ctx.restore();
   }
 
-  renderParticles() {
+  renderParticles(alpha = 0.85) {
     const { particles, nx, ny, viewSolute, params } = this.physics;
     const scaleX = this.width / nx;
     const scaleY = this.height / ny;
 
+    const shapeA = params.soluteA.soluteShape || 'sphere';
+    const aspectA = Math.max(1.0, Math.min(3.5, params.soluteA.aspectRatio || 1.0));
+    const shapeB = params.soluteB.soluteShape || 'sphere';
+    const aspectB = Math.max(1.0, Math.min(3.5, params.soluteB.aspectRatio || 1.0));
+
     this.ctx.save();
-    for (let p of particles) {
+    this.ctx.globalAlpha = alpha;
+
+    for (const p of particles) {
       if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
       if (viewSolute === 'A' && p.type !== 'A') continue;
       if (viewSolute === 'B' && p.type !== 'B') continue;
 
       const isA = (p.type === 'A');
-      const spec = isA ? params.soluteA : params.soluteB;
-      const shape = spec.soluteShape || 'sphere';
-      const aspect = Math.max(1.0, Math.min(3.5, spec.aspectRatio || 1.0));
+      const sprite = isA ? this.spriteA : this.spriteB;
+      const shape = isA ? shapeA : shapeB;
+      const aspect = isA ? aspectA : aspectB;
 
       const cx = p.x * scaleX;
       const cy = p.y * scaleY;
       const baseR = p.radius || (isA ? 3.5 : 3.0);
+      const drawSize = baseR * 2.2;
 
-      this.ctx.save();
-      this.ctx.translate(cx, cy);
       if (shape !== 'sphere' && aspect > 1.05) {
+        this.ctx.save();
+        this.ctx.translate(cx, cy);
         this.ctx.rotate(p.angle || 0);
-        const rx = baseR * Math.pow(aspect, 0.45);
-        const ry = baseR / Math.pow(aspect, 0.35);
-        this.ctx.scale(rx / baseR, ry / baseR);
+        const sx = Math.pow(aspect, 0.42);
+        const sy = 1.0 / Math.pow(aspect, 0.32);
+        this.ctx.scale(sx, sy);
+        this.ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+        this.ctx.restore();
+      } else {
+        this.ctx.drawImage(sprite, cx - drawSize / 2, cy - drawSize / 2, drawSize, drawSize);
       }
-
-      const grad = this.ctx.createRadialGradient(0, 0, 0, 0, 0, baseR);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.5, isA ? '#0077ff' : '#ff3344');
-      grad.addColorStop(1, isA ? 'rgba(0, 119, 255, 0)' : 'rgba(255, 51, 68, 0)');
-
-      this.ctx.fillStyle = grad;
-      this.ctx.beginPath();
-      this.ctx.arc(0, 0, baseR, 0, Math.PI * 2);
-      this.ctx.fill();
-
-      // Inner core glow
-      this.ctx.strokeStyle = isA ? 'rgba(0, 200, 255, 0.8)' : 'rgba(255, 150, 160, 0.8)';
-      this.ctx.lineWidth = 1;
-      this.ctx.beginPath();
-      this.ctx.arc(0, 0, baseR * 0.4, 0, Math.PI * 2);
-      this.ctx.stroke();
-
-      this.ctx.restore();
     }
+
     this.ctx.restore();
   }
 
@@ -522,38 +530,74 @@ class RenderEngine {
     const { memStart, memEnd, nx, ny } = this.physics;
     const x1 = (memStart / nx) * this.width;
     const x2 = (memEnd / nx) * this.width;
+    const { yStart, yEnd } = this.physics.getChannelBounds();
 
-    const channelYStart = (0.42 * ny / ny) * this.height;
-    const channelYEnd = (0.58 * ny / ny) * this.height;
+    const channelYStart = (yStart / ny) * this.height;
+    const channelYEnd = ((yEnd + 1) / ny) * this.height;
     const channelH = channelYEnd - channelYStart;
 
     this.ctx.save();
-    this.ctx.fillStyle = 'rgba(0, 242, 254, 0.15)';
+    this.ctx.fillStyle = 'rgba(0, 242, 254, 0.16)';
     this.ctx.fillRect(x1, channelYStart, x2 - x1, channelH);
 
     this.ctx.fillStyle = '#ffb703';
     this.ctx.strokeStyle = '#fb8500';
     this.ctx.lineWidth = 2;
 
-    this.ctx.fillRect(x1 - 4, channelYStart - 8, x2 - x1 + 8, 8);
-    this.ctx.strokeRect(x1 - 4, channelYStart - 8, x2 - x1 + 8, 8);
+    this.ctx.fillRect(x1 - 4, channelYStart - 7, x2 - x1 + 8, 7);
+    this.ctx.strokeRect(x1 - 4, channelYStart - 7, x2 - x1 + 8, 7);
 
-    this.ctx.fillRect(x1 - 4, channelYEnd, x2 - x1 + 8, 8);
-    this.ctx.strokeRect(x1 - 4, channelYEnd, x2 - x1 + 8, 8);
+    this.ctx.fillRect(x1 - 4, channelYEnd, x2 - x1 + 8, 7);
+    this.ctx.strokeRect(x1 - 4, channelYEnd, x2 - x1 + 8, 7);
 
     this.ctx.restore();
   }
 
-  setColormap(name) {
-    if (this.colormaps[name]) {
-      this.colorPaletteName = name;
-      this.updateLegendGradient(name);
-    }
-  }
+  /**
+   * Updates legend bar gradient and numeric concentration scale dynamically
+   * based on active solute display ('both' | 'A' | 'B').
+   */
+  updateLegend() {
+    const gradEl = document.getElementById('legend-gradient');
+    const lblLeft = document.getElementById('legend-label-left');
+    const lblRight = document.getElementById('legend-label-right');
+    if (!gradEl) return;
 
-  updateLegendGradient(name) {
-    const el = document.getElementById('legend-gradient');
-    if (!el) return;
-    el.style.background = 'linear-gradient(to right, #0077ff, #7b2cbf, #ff3344)';
+    const view = this.physics.viewSolute;
+    const maxA = this.getSoluteReferenceMax('A');
+    const maxB = this.getSoluteReferenceMax('B');
+    const t = (k) => (this.i18n ? this.i18n.t(k) : k);
+
+    if (view === 'A') {
+      gradEl.style.background = 'linear-gradient(to right, #040818, #0055ff, #00c8ff, #ffffff)';
+      if (lblLeft) {
+        lblLeft.textContent = '0 mM';
+        lblLeft.className = 'legend-scale-lbl';
+      }
+      if (lblRight) {
+        lblRight.textContent = `${t('legend_A')} (${maxA.toFixed(1)} mM)`;
+        lblRight.className = 'legend-soluteA-lbl';
+      }
+    } else if (view === 'B') {
+      gradEl.style.background = 'linear-gradient(to right, #18040c, #e60032, #ff5a00, #ffffff)';
+      if (lblLeft) {
+        lblLeft.textContent = '0 mM';
+        lblLeft.className = 'legend-scale-lbl';
+      }
+      if (lblRight) {
+        lblRight.textContent = `${t('legend_B')} (${maxB.toFixed(1)} mM)`;
+        lblRight.className = 'legend-soluteB-lbl';
+      }
+    } else {
+      gradEl.style.background = 'linear-gradient(to right, #0077ff, #7b2cbf, #ff3344)';
+      if (lblLeft) {
+        lblLeft.textContent = `${t('legend_A')} ≤${maxA.toFixed(1)} mM`;
+        lblLeft.className = 'legend-soluteA-lbl';
+      }
+      if (lblRight) {
+        lblRight.textContent = `${t('legend_B')} ≤${maxB.toFixed(1)} mM`;
+        lblRight.className = 'legend-soluteB-lbl';
+      }
+    }
   }
 }

@@ -1,89 +1,259 @@
 /**
  * controls.js - Dynamic UI Control Manager for Dual-Solute 2D Permeability Simulator
- * Handles Solute A & B, Shape & Aspect Ratio, Lipid Presets, Interaction Sliders,
- * View Modes, Regime Switch, Persistent Paint Tools, CSV Data Export, and Crystallization Metrics.
+ * Handles Classroom/Expert UI modes, EN/CZ i18n toggle, deterministic Lab Scenarios,
+ * orthogonal View & Solute switches, Regime-aware parameter visibility, contextual (i) help,
+ * PointerEvent canvas painting, and clean single-schema CSV exports.
  */
 
-class ControlsManager {
-  constructor(physics, render, charts) {
+import { SOLUTE_PRESETS, LIPID_PRESETS, LAB_SCENARIOS } from './presets.js';
+
+export class ControlsManager {
+  constructor(physics, render, charts, i18n, onStateChange) {
     this.physics = physics;
     this.render = render;
     this.charts = charts;
+    this.i18n = i18n;
+    this.onStateChange = onStateChange || (() => {});
 
-    this.isMouseDown = false;
-    this.activePaintTool = 'source'; // 'source', 'sink', 'erase'
-    this.paintTarget = 'both';       // 'both', 'A', 'B'
+    this.isPointerDown = false;
+    this.activePaintTool = 'source'; // 'source' | 'sink' | 'erase'
+    this.paintTarget = 'both';       // 'both' | 'A' | 'B'
+    this.uiMode = this.detectInitialUiMode();
 
     this.initEventListeners();
+    this.setUiMode(this.uiMode, false);
+    this.syncRegimeUI();
+    this.syncSlidersFromPhysics();
+    this.updateScenarioHint();
     this.updateMetricsUI();
   }
 
+  t(key, vars) {
+    return this.i18n ? this.i18n.t(key, vars) : key;
+  }
+
+  detectInitialUiMode() {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('permeability_ui_mode');
+      if (saved === 'classroom' || saved === 'expert') return saved;
+    }
+    return 'classroom';
+  }
+
+  notifyChange() {
+    this.render.markDirty();
+    this.updateMetricsUI();
+    this.onStateChange();
+  }
+
+  setUiMode(mode, notify = true) {
+    this.uiMode = mode === 'expert' ? 'expert' : 'classroom';
+    document.documentElement.setAttribute('data-ui-mode', this.uiMode);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('permeability_ui_mode', this.uiMode);
+    }
+
+    const btnClass = document.getElementById('btn-mode-classroom');
+    const btnExpert = document.getElementById('btn-mode-expert');
+    if (btnClass) {
+      btnClass.classList.toggle('active', this.uiMode === 'classroom');
+      btnClass.setAttribute('aria-pressed', String(this.uiMode === 'classroom'));
+    }
+    if (btnExpert) {
+      btnExpert.classList.toggle('active', this.uiMode === 'expert');
+      btnExpert.setAttribute('aria-pressed', String(this.uiMode === 'expert'));
+    }
+
+    const desc = document.getElementById('sidebar-desc');
+    if (desc) {
+      desc.textContent = this.uiMode === 'classroom'
+        ? this.t('sidebar_desc_classroom')
+        : this.t('sidebar_desc_expert');
+    }
+
+    if (notify) this.notifyChange();
+  }
+
+  syncRegimeUI() {
+    const regimeMode = this.physics.params.regime;
+    document.documentElement.setAttribute('data-regime', regimeMode);
+
+    const btnDilute = document.getElementById('btn-regime-dilute');
+    const btnCryst = document.getElementById('btn-regime-cryst');
+    if (btnDilute) {
+      const isDil = regimeMode === 'infinite_dilution';
+      btnDilute.classList.toggle('active', isDil);
+      btnDilute.setAttribute('aria-pressed', String(isDil));
+    }
+    if (btnCryst) {
+      const isCr = regimeMode === 'crystallization';
+      btnCryst.classList.toggle('active', isCr);
+      btnCryst.setAttribute('aria-pressed', String(isCr));
+    }
+  }
+
+  updateScenarioHint() {
+    const el = document.getElementById('scenario-hint-text');
+    if (!el) return;
+    const scenario = LAB_SCENARIOS[this.physics.currentScenario] || LAB_SCENARIOS.default;
+    el.textContent = this.t(scenario.hintKey || 'hint_default');
+  }
+
+  refreshLanguage() {
+    this.setUiMode(this.uiMode, false);
+    this.syncSlidersFromPhysics();
+    this.updateScenarioHint();
+    this.updateMetricsUI();
+    this.render.updateLegend();
+  }
+
   initEventListeners() {
-    // 1. Regime Switch (Infinite Dilution vs Crystallization)
+    // 0. Classroom vs Expert Mode Toggle
+    const btnModeClassroom = document.getElementById('btn-mode-classroom');
+    const btnModeExpert = document.getElementById('btn-mode-expert');
+    if (btnModeClassroom) btnModeClassroom.addEventListener('click', () => this.setUiMode('classroom'));
+    if (btnModeExpert) btnModeExpert.addEventListener('click', () => this.setUiMode('expert'));
+
+    // 0b. Language Toggle (EN / CZ)
+    const btnLangEn = document.getElementById('btn-lang-en');
+    const btnLangCz = document.getElementById('btn-lang-cz');
+    const syncLangButtons = (lang) => {
+      if (btnLangEn) {
+        btnLangEn.classList.toggle('active', lang === 'en');
+        btnLangEn.setAttribute('aria-pressed', String(lang === 'en'));
+      }
+      if (btnLangCz) {
+        btnLangCz.classList.toggle('active', lang === 'cz');
+        btnLangCz.setAttribute('aria-pressed', String(lang === 'cz'));
+      }
+    };
+    syncLangButtons(this.i18n.lang);
+    if (btnLangEn) btnLangEn.addEventListener('click', () => { this.i18n.setLanguage('en'); syncLangButtons('en'); });
+    if (btnLangCz) btnLangCz.addEventListener('click', () => { this.i18n.setLanguage('cz'); syncLangButtons('cz'); });
+
+    // 1. Physical Regime Switch (Infinite Dilution vs Crystallization)
     const btnRegimeDilute = document.getElementById('btn-regime-dilute');
     const btnRegimeCryst = document.getElementById('btn-regime-cryst');
 
     const setRegime = (regimeMode) => {
       this.physics.params.regime = regimeMode;
-      [btnRegimeDilute, btnRegimeCryst].forEach(b => b && b.classList.remove('active'));
-      if (regimeMode === 'infinite_dilution' && btnRegimeDilute) btnRegimeDilute.classList.add('active');
-      else if (btnRegimeCryst) btnRegimeCryst.classList.add('active');
-
-      // Apply crystallization/dissolution transition conserving total solute mass
+      this.syncRegimeUI();
       this.physics.applyCrystallizationKinetics(0.1);
       this.physics.rebuildDiffusionMap();
-      this.updateMetricsUI();
+      this.render.updateLegend();
+      this.notifyChange();
     };
 
     if (btnRegimeDilute) btnRegimeDilute.addEventListener('click', () => setRegime('infinite_dilution'));
     if (btnRegimeCryst) btnRegimeCryst.addEventListener('click', () => setRegime('crystallization'));
 
-    // 2. Presets Selector
+    // 2. Deterministic Lab Scenario / Preset Selector
     const presetSelect = document.getElementById('preset-select');
     if (presetSelect) {
       presetSelect.addEventListener('change', (e) => {
-        this.physics.resetScenario(e.target.value);
+        this.physics.applyScenario(e.target.value);
+        this.syncRegimeUI();
         this.syncSlidersFromPhysics();
-        this.updateMetricsUI();
+        this.syncSpeedUI(this.physics.params.speedMultiplier);
+        this.updateScenarioHint();
+        this.render.updateLegend();
+        this.notifyChange();
       });
     }
 
-    // Reset button
+    // Reset button (restarts t=0 and fields while keeping current user slider parameters)
     const btnReset = document.getElementById('btn-reset');
     if (btnReset) {
       btnReset.addEventListener('click', () => {
-        const currentPreset = presetSelect ? presetSelect.value : 'default';
-        this.physics.resetScenario(currentPreset);
-        this.updateMetricsUI();
+        this.physics.resetFields();
+        this.notifyChange();
       });
     }
 
-    // Export CSV button
+    // Export CSV Popover Menu (Two clean, valid single-schema CSV exports)
     const btnExportCsv = document.getElementById('btn-export-csv');
-    if (btnExportCsv) {
-      btnExportCsv.addEventListener('click', () => {
-        this.exportSimulationCSV();
+    const exportMenu = document.getElementById('export-menu');
+    const btnExportProfile = document.getElementById('btn-export-profile');
+    const btnExportSeries = document.getElementById('btn-export-timeseries');
+
+    if (btnExportCsv && exportMenu) {
+      btnExportCsv.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = !exportMenu.classList.contains('hidden');
+        exportMenu.classList.toggle('hidden', isOpen);
+        btnExportCsv.setAttribute('aria-expanded', String(!isOpen));
+      });
+      document.addEventListener('click', (e) => {
+        if (!exportMenu.contains(e.target) && e.target !== btnExportCsv) {
+          exportMenu.classList.add('hidden');
+          btnExportCsv.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+    if (btnExportProfile) {
+      btnExportProfile.addEventListener('click', () => {
+        this.exportProfileCSV();
+        if (exportMenu) exportMenu.classList.add('hidden');
+      });
+    }
+    if (btnExportSeries) {
+      btnExportSeries.addEventListener('click', () => {
+        this.exportTimeSeriesCSV();
+        if (exportMenu) exportMenu.classList.add('hidden');
       });
     }
 
-    // Solute View Mode Toggle (Both, Solute A, Solute B)
+    // 3. Orthogonal View Mode Toggle (Heatmap vs Bilayer Micro)
+    const btnMacro = document.getElementById('mode-macro');
+    const btnMicro = document.getElementById('mode-micro');
+    const chkParticles = document.getElementById('chk-particles');
+
+    const setViewMode = (mode) => {
+      this.render.viewMode = mode;
+      if (btnMacro) {
+        btnMacro.classList.toggle('active', mode === 'macro');
+        btnMacro.setAttribute('aria-pressed', String(mode === 'macro'));
+      }
+      if (btnMicro) {
+        btnMicro.classList.toggle('active', mode === 'micro');
+        btnMicro.setAttribute('aria-pressed', String(mode === 'micro'));
+      }
+      if (mode === 'micro' && !this.render.showParticles) {
+        this.render.showParticles = true;
+        if (chkParticles) chkParticles.checked = true;
+      }
+      this.notifyChange();
+    };
+
+    if (btnMacro) btnMacro.addEventListener('click', () => setViewMode('macro'));
+    if (btnMicro) btnMicro.addEventListener('click', () => setViewMode('micro'));
+
+    // 4. Orthogonal Solute Display Toggle (Both, Solute A, Solute B)
     const btnViewBoth = document.getElementById('btn-view-both');
     const btnViewA = document.getElementById('btn-view-soluteA');
     const btnViewB = document.getElementById('btn-view-soluteB');
 
     const setSoluteView = (viewMode) => {
       this.physics.viewSolute = viewMode;
-      [btnViewBoth, btnViewA, btnViewB].forEach(btn => btn && btn.classList.remove('active'));
-      if (viewMode === 'A' && btnViewA) btnViewA.classList.add('active');
-      else if (viewMode === 'B' && btnViewB) btnViewB.classList.add('active');
-      else if (btnViewBoth) btnViewBoth.classList.add('active');
+      [
+        [btnViewBoth, 'both'],
+        [btnViewA, 'A'],
+        [btnViewB, 'B']
+      ].forEach(([btn, key]) => {
+        if (!btn) return;
+        const active = viewMode === key;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      this.render.updateLegend();
+      this.notifyChange();
     };
 
     if (btnViewBoth) btnViewBoth.addEventListener('click', () => setSoluteView('both'));
     if (btnViewA) btnViewA.addEventListener('click', () => setSoluteView('A'));
     if (btnViewB) btnViewB.addEventListener('click', () => setSoluteView('B'));
 
-    // Solute Parameter Tabs (Solute A, Solute B, Interactions)
+    // 5. Solute Parameter Tabs (ARIA tablist)
     const tabA = document.getElementById('tab-soluteA');
     const tabB = document.getElementById('tab-soluteB');
     const tabInteract = document.getElementById('tab-interact');
@@ -93,18 +263,18 @@ class ControlsManager {
     const panelInteract = document.getElementById('panel-interact');
 
     const switchSoluteTab = (targetTab) => {
-      [tabA, tabB, tabInteract].forEach(t => t && t.classList.remove('active'));
-      [panelA, panelB, panelInteract].forEach(p => p && p.classList.add('hidden'));
-
-      if (targetTab === 'soluteA') {
-        if (tabA) tabA.classList.add('active');
-        if (panelA) panelA.classList.remove('hidden');
-      } else if (targetTab === 'soluteB') {
-        if (tabB) tabB.classList.add('active');
-        if (panelB) panelB.classList.remove('hidden');
-      } else if (targetTab === 'interact') {
-        if (tabInteract) tabInteract.classList.add('active');
-        if (panelInteract) panelInteract.classList.remove('hidden');
+      const pairs = [
+        [tabA, panelA, 'soluteA'],
+        [tabB, panelB, 'soluteB'],
+        [tabInteract, panelInteract, 'interact']
+      ];
+      for (const [tab, panel, key] of pairs) {
+        const isTarget = key === targetTab;
+        if (tab) {
+          tab.classList.toggle('active', isTarget);
+          tab.setAttribute('aria-selected', String(isTarget));
+        }
+        if (panel) panel.classList.toggle('hidden', !isTarget);
       }
     };
 
@@ -112,230 +282,134 @@ class ControlsManager {
     if (tabB) tabB.addEventListener('click', () => switchSoluteTab('soluteB'));
     if (tabInteract) tabInteract.addEventListener('click', () => switchSoluteTab('interact'));
 
-    // Preset Solute Selection for Solute A and Solute B
-    const solutePresets = {
-      ibuprofen:     { name: 'Ibuprofen', mw: 206, shape: 'disc', aspect: 2.4, partitionK: 3.05, hydration: 0.20, affinity: 0.85, sat: 1.20 },
-      caffeine:      { name: 'Caffeine', mw: 194, shape: 'sphere', aspect: 1.0, partitionK: 0.15, hydration: 0.65, affinity: 0.15, sat: 0.60 },
-      water:         { name: 'Water', mw: 18, shape: 'sphere', aspect: 1.0, partitionK: 0.20, hydration: 0.90, affinity: 0.05, sat: 3.00 },
-      ion:           { name: 'Ion Na⁺/Cl⁻', mw: 30, shape: 'sphere', aspect: 1.0, partitionK: 0.05, hydration: 0.95, affinity: 0.01, sat: 4.00 },
-      small_organic: { name: 'Small Organic', mw: 100, shape: 'rod', aspect: 1.8, partitionK: 0.80, hydration: 0.40, affinity: 0.40, sat: 1.50 },
-      macrocycle:    { name: 'Macrocycle', mw: 1000, shape: 'disc', aspect: 3.0, partitionK: 2.20, hydration: 0.30, affinity: 0.70, sat: 0.50 },
-      biopolymer:    { name: 'Biopolymer', mw: 3000, shape: 'rod', aspect: 4.0, partitionK: 0.10, hydration: 0.80, affinity: 0.10, sat: 0.20 }
-    };
-
-    const applySolutePreset = (soluteKey, presetObj) => {
+    // 6. Solute Preset Selectors
+    const applySolutePreset = (soluteKey, presetKey) => {
+      const presetObj = SOLUTE_PRESETS[presetKey] || (soluteKey === 'A' ? SOLUTE_PRESETS.ibuprofen : SOLUTE_PRESETS.caffeine);
       const spec = (soluteKey === 'A') ? this.physics.params.soluteA : this.physics.params.soluteB;
-      spec.name = presetObj.name;
-      spec.mwDa = presetObj.mw;
-      spec.soluteShape = presetObj.shape || 'sphere';
-      spec.aspectRatio = presetObj.aspect || 1.0;
-      spec.manualRadiusOverride = false;
-      spec.partitionK = presetObj.partitionK;
-      spec.hydration = presetObj.hydration;
-      spec.membraneAffinity = presetObj.affinity;
-      if (presetObj.sat) spec.solubilityLimit = presetObj.sat;
+      Object.assign(spec, presetObj, { manualRadiusOverride: false });
       spec.radiusNm = this.physics.computeHydrodynamicRadius(spec);
 
       this.physics.rebuildDiffusionMap();
-      this.physics.updateConcentrationFromPotential();
+      this.physics.updatePotentialFromConcentration();
       this.syncSlidersFromPhysics();
-      this.updateMetricsUI();
+      this.render.updateLegend();
+      this.notifyChange();
     };
 
     const selA = document.getElementById('select-soluteA-type');
-    if (selA) {
-      selA.addEventListener('change', (e) => {
-        const p = solutePresets[e.target.value] || solutePresets.ibuprofen;
-        applySolutePreset('A', p);
-      });
-    }
+    if (selA) selA.addEventListener('change', (e) => applySolutePreset('A', e.target.value));
 
     const selB = document.getElementById('select-soluteB-type');
-    if (selB) {
-      selB.addEventListener('change', (e) => {
-        const p = solutePresets[e.target.value] || solutePresets.caffeine;
-        applySolutePreset('B', p);
+    if (selB) selB.addEventListener('change', (e) => applySolutePreset('B', e.target.value));
+
+    // Helper for binding a solute's controls (avoids A/B duplication)
+    const bindSoluteControls = (key) => {
+      const spec = () => (key === 'A' ? this.physics.params.soluteA : this.physics.params.soluteB);
+      const pfx = `solute${key}`;
+
+      this.bindSlider(`slider-${pfx}-conc`, `val-${pfx}-conc`, (v) => {
+        spec().initialConc = parseFloat(v);
+        this.physics.resetFields();
+        this.render.updateLegend();
+      }, (v) => `${parseFloat(v).toFixed(1)} mM`);
+
+      this.bindSlider(`slider-${pfx}-sat`, `val-${pfx}-sat`, (v) => {
+        spec().solubilityLimit = parseFloat(v);
+        this.render.updateLegend();
+      }, (v) => `${parseFloat(v).toFixed(2)} mM`);
+
+      this.bindSlider(`slider-${pfx}-crystrate`, `val-${pfx}-crystrate`, (v) => {
+        spec().crystRate = parseFloat(v);
+      }, (v) => `${parseFloat(v).toFixed(2)} s⁻¹`);
+
+      this.bindSlider(`slider-${pfx}-fouling`, `val-${pfx}-fouling`, (v) => {
+        spec().foulingFactor = parseFloat(v);
+        this.physics.rebuildDiffusionMap();
       });
-    }
 
-    // Bind Solute A Sliders
-    this.bindSlider('slider-soluteA-conc', 'val-soluteA-conc', (v) => {
-      this.physics.params.soluteA.initialConc = parseFloat(v);
-      this.physics.resetScenario();
-    }, (v) => `${parseFloat(v).toFixed(1)} mM`);
+      this.bindSlider(`slider-${pfx}-partition`, `val-${pfx}-partition`, (v) => {
+        spec().partitionK = parseFloat(v);
+        this.physics.rebuildDiffusionMap();
+        this.physics.updatePotentialFromConcentration();
+        this.render.updateLegend();
+      });
 
-    this.bindSlider('slider-soluteA-sat', 'val-soluteA-sat', (v) => {
-      this.physics.params.soluteA.solubilityLimit = parseFloat(v);
-    }, (v) => `${parseFloat(v).toFixed(2)} mM`);
+      this.bindSlider(`slider-${pfx}-radius`, `val-${pfx}-radius`, (v) => {
+        spec().radiusNm = parseFloat(v);
+        spec().manualRadiusOverride = true;
+        this.physics.rebuildDiffusionMap();
+        this.syncManualRadiusBadges();
+      }, (v) => `${parseFloat(v).toFixed(2)} nm`);
 
-    this.bindSlider('slider-soluteA-crystrate', 'val-soluteA-crystrate', (v) => {
-      this.physics.params.soluteA.crystRate = parseFloat(v);
-    }, (v) => `${parseFloat(v).toFixed(2)} s⁻¹`);
+      const manualBadge = document.getElementById(`badge-manual-${key}`);
+      if (manualBadge) {
+        manualBadge.addEventListener('click', () => {
+          spec().manualRadiusOverride = false;
+          spec().radiusNm = this.physics.computeHydrodynamicRadius(spec());
+          this.physics.rebuildDiffusionMap();
+          this.syncSlidersFromPhysics();
+          this.notifyChange();
+        });
+      }
 
-    this.bindSlider('slider-soluteA-fouling', 'val-soluteA-fouling', (v) => {
-      this.physics.params.soluteA.foulingFactor = parseFloat(v);
-      this.physics.rebuildDiffusionMap();
-    });
+      const selShape = document.getElementById(`select-${pfx}-shape`);
+      if (selShape) {
+        selShape.addEventListener('change', (e) => {
+          const s = spec();
+          s.soluteShape = e.target.value;
+          if (s.soluteShape === 'sphere') s.aspectRatio = 1.0;
+          else if (s.aspectRatio < 1.2) s.aspectRatio = 2.0;
+          s.manualRadiusOverride = false;
+          s.radiusNm = this.physics.computeHydrodynamicRadius(s);
+          this.physics.rebuildDiffusionMap();
+          this.syncSlidersFromPhysics();
+          this.notifyChange();
+        });
+      }
 
-    this.bindSlider('slider-soluteA-partition', 'val-soluteA-partition', (v) => {
-      this.physics.params.soluteA.partitionK = parseFloat(v);
-      this.physics.rebuildDiffusionMap();
-      this.physics.updateConcentrationFromPotential();
-    });
-
-    this.bindSlider('slider-soluteA-radius', 'val-soluteA-radius', (v) => {
-      this.physics.params.soluteA.radiusNm = parseFloat(v);
-      this.physics.params.soluteA.manualRadiusOverride = true;
-      this.physics.rebuildDiffusionMap();
-    }, (v) => `${parseFloat(v).toFixed(2)} nm`);
-
-    // Solute A Shape & Aspect Ratio
-    const selShapeA = document.getElementById('select-soluteA-shape');
-    if (selShapeA) {
-      selShapeA.addEventListener('change', (e) => {
-        const sA = this.physics.params.soluteA;
-        sA.soluteShape = e.target.value;
-        if (sA.soluteShape === 'sphere') sA.aspectRatio = 1.0;
-        else if (sA.aspectRatio < 1.2) sA.aspectRatio = 2.0;
-        sA.manualRadiusOverride = false;
-        sA.radiusNm = this.physics.computeHydrodynamicRadius(sA);
+      this.bindSlider(`slider-${pfx}-aspect`, `val-${pfx}-aspect`, (v) => {
+        const s = spec();
+        s.aspectRatio = parseFloat(v);
+        if (s.aspectRatio > 1.05 && s.soluteShape === 'sphere') {
+          s.soluteShape = 'disc';
+          if (selShape) selShape.value = 'disc';
+        }
+        s.manualRadiusOverride = false;
+        s.radiusNm = this.physics.computeHydrodynamicRadius(s);
         this.physics.rebuildDiffusionMap();
         this.syncSlidersFromPhysics();
-        this.updateMetricsUI();
-      });
-    }
+      }, (v) => `${this.formatShapeLabel(spec().soluteShape)} (p=${parseFloat(v).toFixed(1)})`);
 
-    this.bindSlider('slider-soluteA-aspect', 'val-soluteA-aspect', (v) => {
-      const sA = this.physics.params.soluteA;
-      sA.aspectRatio = parseFloat(v);
-      if (sA.aspectRatio > 1.05 && sA.soluteShape === 'sphere') {
-        sA.soluteShape = 'disc';
-        if (selShapeA) selShapeA.value = 'disc';
-      }
-      sA.manualRadiusOverride = false;
-      sA.radiusNm = this.physics.computeHydrodynamicRadius(sA);
-      this.physics.rebuildDiffusionMap();
-      this.syncSlidersFromPhysics();
-    }, (v) => {
-      const shapeName = this.formatShapeLabel(this.physics.params.soluteA.soluteShape);
-      return `${shapeName} (p=${parseFloat(v).toFixed(1)})`;
-    });
-
-    this.bindSlider('slider-soluteA-hydration', 'val-soluteA-hydration', (v) => {
-      this.physics.params.soluteA.hydration = parseFloat(v);
-      this.physics.params.soluteA.manualRadiusOverride = false;
-      this.physics.params.soluteA.radiusNm = this.physics.computeHydrodynamicRadius(this.physics.params.soluteA);
-      this.physics.rebuildDiffusionMap();
-      this.syncSlidersFromPhysics();
-    });
-
-    this.bindSlider('slider-soluteA-affinity', 'val-soluteA-affinity', (v) => {
-      this.physics.params.soluteA.membraneAffinity = parseFloat(v);
-      this.physics.rebuildDiffusionMap();
-    });
-
-    // Bind Solute B Sliders
-    this.bindSlider('slider-soluteB-conc', 'val-soluteB-conc', (v) => {
-      this.physics.params.soluteB.initialConc = parseFloat(v);
-      this.physics.resetScenario();
-    }, (v) => `${parseFloat(v).toFixed(1)} mM`);
-
-    this.bindSlider('slider-soluteB-sat', 'val-soluteB-sat', (v) => {
-      this.physics.params.soluteB.solubilityLimit = parseFloat(v);
-    }, (v) => `${parseFloat(v).toFixed(2)} mM`);
-
-    this.bindSlider('slider-soluteB-crystrate', 'val-soluteB-crystrate', (v) => {
-      this.physics.params.soluteB.crystRate = parseFloat(v);
-    }, (v) => `${parseFloat(v).toFixed(2)} s⁻¹`);
-
-    this.bindSlider('slider-soluteB-fouling', 'val-soluteB-fouling', (v) => {
-      this.physics.params.soluteB.foulingFactor = parseFloat(v);
-      this.physics.rebuildDiffusionMap();
-    });
-
-    this.bindSlider('slider-soluteB-partition', 'val-soluteB-partition', (v) => {
-      this.physics.params.soluteB.partitionK = parseFloat(v);
-      this.physics.rebuildDiffusionMap();
-      this.physics.updateConcentrationFromPotential();
-    });
-
-    this.bindSlider('slider-soluteB-radius', 'val-soluteB-radius', (v) => {
-      this.physics.params.soluteB.radiusNm = parseFloat(v);
-      this.physics.params.soluteB.manualRadiusOverride = true;
-      this.physics.rebuildDiffusionMap();
-    }, (v) => `${parseFloat(v).toFixed(2)} nm`);
-
-    // Solute B Shape & Aspect Ratio
-    const selShapeB = document.getElementById('select-soluteB-shape');
-    if (selShapeB) {
-      selShapeB.addEventListener('change', (e) => {
-        const sB = this.physics.params.soluteB;
-        sB.soluteShape = e.target.value;
-        if (sB.soluteShape === 'sphere') sB.aspectRatio = 1.0;
-        else if (sB.aspectRatio < 1.2) sB.aspectRatio = 2.0;
-        sB.manualRadiusOverride = false;
-        sB.radiusNm = this.physics.computeHydrodynamicRadius(sB);
+      this.bindSlider(`slider-${pfx}-hydration`, `val-${pfx}-hydration`, (v) => {
+        const s = spec();
+        s.hydration = parseFloat(v);
+        s.manualRadiusOverride = false;
+        s.radiusNm = this.physics.computeHydrodynamicRadius(s);
         this.physics.rebuildDiffusionMap();
         this.syncSlidersFromPhysics();
-        this.updateMetricsUI();
       });
-    }
 
-    this.bindSlider('slider-soluteB-aspect', 'val-soluteB-aspect', (v) => {
-      const sB = this.physics.params.soluteB;
-      sB.aspectRatio = parseFloat(v);
-      if (sB.aspectRatio > 1.05 && sB.soluteShape === 'sphere') {
-        sB.soluteShape = 'disc';
-        if (selShapeB) selShapeB.value = 'disc';
-      }
-      sB.manualRadiusOverride = false;
-      sB.radiusNm = this.physics.computeHydrodynamicRadius(sB);
-      this.physics.rebuildDiffusionMap();
-      this.syncSlidersFromPhysics();
-    }, (v) => {
-      const shapeName = this.formatShapeLabel(this.physics.params.soluteB.soluteShape);
-      return `${shapeName} (p=${parseFloat(v).toFixed(1)})`;
-    });
+      this.bindSlider(`slider-${pfx}-affinity`, `val-${pfx}-affinity`, (v) => {
+        spec().membraneAffinity = parseFloat(v);
+        this.physics.rebuildDiffusionMap();
+      });
+    };
 
-    this.bindSlider('slider-soluteB-hydration', 'val-soluteB-hydration', (v) => {
-      this.physics.params.soluteB.hydration = parseFloat(v);
-      this.physics.params.soluteB.manualRadiusOverride = false;
-      this.physics.params.soluteB.radiusNm = this.physics.computeHydrodynamicRadius(this.physics.params.soluteB);
-      this.physics.rebuildDiffusionMap();
-      this.syncSlidersFromPhysics();
-    });
-
-    this.bindSlider('slider-soluteB-affinity', 'val-soluteB-affinity', (v) => {
-      this.physics.params.soluteB.membraneAffinity = parseFloat(v);
-      this.physics.rebuildDiffusionMap();
-    });
+    bindSoluteControls('A');
+    bindSoluteControls('B');
 
     // Cross-Solute Interaction Slider
     this.bindSlider('slider-interact-AB', 'val-interact-AB', (v) => {
-      const val = parseFloat(v);
-      this.physics.params.interactAB = val;
+      this.physics.params.interactAB = parseFloat(v);
       this.physics.rebuildDiffusionMap();
-    }, (v) => {
-      const val = parseFloat(v);
-      if (val < -0.05) return `${val.toFixed(2)} (Attraction)`;
-      if (val > 0.05) return `${val.toFixed(2)} (Crowding)`;
-      return `0.00 (Independent)`;
-    });
+    }, (v) => this.formatChiLabel(parseFloat(v)));
 
-    // Lipid Membrane Composition Presets (#select-lipid-preset)
-    const lipidPresets = {
-      popc:          { order: 0.60, fluidity: 0.55, thicknessNm: 3.9, tempC: 37.0 },
-      popc_chol:     { order: 0.80, fluidity: 0.38, thicknessNm: 4.4, tempC: 37.0 },
-      dppc_gel:      { order: 0.90, fluidity: 0.15, thicknessNm: 4.8, tempC: 25.0 },
-      ecoli:         { order: 0.52, fluidity: 0.62, thicknessNm: 3.7, tempC: 37.0 },
-      sphingomyelin: { order: 0.85, fluidity: 0.28, thicknessNm: 6.0, tempC: 37.0 }
-    };
-
+    // 7. Lipid Membrane Composition Presets
     const selLipid = document.getElementById('select-lipid-preset');
     if (selLipid) {
       selLipid.addEventListener('change', (e) => {
         const key = e.target.value;
-        const lp = lipidPresets[key] || lipidPresets.popc;
+        const lp = LIPID_PRESETS[key] || LIPID_PRESETS.popc;
         this.physics.params.lipidPreset = key;
         this.physics.params.order = lp.order;
         this.physics.params.fluidity = lp.fluidity;
@@ -344,19 +418,17 @@ class ControlsManager {
 
         this.physics.updateMembraneGeometry();
         this.physics.rebuildDiffusionMap();
-        this.physics.updateConcentrationFromPotential();
+        this.physics.updatePotentialFromConcentration();
         this.syncSlidersFromPhysics();
-        this.updateMetricsUI();
+        this.notifyChange();
       });
     }
 
-    // Temperature Control Slider
     this.bindSlider('slider-temp', 'val-temp', (val) => {
       this.physics.params.tempC = parseFloat(val);
       this.physics.rebuildDiffusionMap();
-    }, (val) => `${parseFloat(val).toFixed(1)} \u00B0C`);
+    }, (val) => `${parseFloat(val).toFixed(1)} °C`);
 
-    // Membrane Sliders
     this.bindSlider('slider-order', 'val-order', (val) => {
       this.physics.params.order = parseFloat(val);
       this.physics.rebuildDiffusionMap();
@@ -371,63 +443,29 @@ class ControlsManager {
       this.physics.params.thicknessNm = parseFloat(val);
       this.physics.updateMembraneGeometry();
       this.physics.rebuildDiffusionMap();
-      this.physics.updateConcentrationFromPotential();
+      this.physics.updatePotentialFromConcentration();
     }, (val) => `${parseFloat(val).toFixed(1)} nm`);
 
-    // Channel Pore Checkbox
     const chkChannel = document.getElementById('chk-channel');
     if (chkChannel) {
       chkChannel.addEventListener('change', (e) => {
         this.physics.params.hasChannel = e.target.checked;
         this.physics.rebuildDiffusionMap();
-        this.physics.updateConcentrationFromPotential();
-        this.updateMetricsUI();
+        this.physics.updatePotentialFromConcentration();
+        this.notifyChange();
       });
     }
 
-    // View Mode Toggles (Macro / Micro / Dual Solutes)
-    const btnMacro = document.getElementById('mode-macro');
-    const btnMicro = document.getElementById('mode-micro');
-    const btnDual = document.getElementById('mode-dual');
-
-    const updateViewModeButtons = (activeMode) => {
-      [btnMacro, btnMicro, btnDual].forEach(b => b && b.classList.remove('active'));
-      if (activeMode === 'macro' && btnMacro) btnMacro.classList.add('active');
-      else if (activeMode === 'micro' && btnMicro) btnMicro.classList.add('active');
-      else if (activeMode === 'dual' && btnDual) btnDual.classList.add('active');
-    };
-
-    if (btnMacro) {
-      btnMacro.addEventListener('click', () => {
-        updateViewModeButtons('macro');
-        this.render.viewMode = 'macro';
-        this.physics.viewSolute = 'A';
-        setSoluteView('A');
-      });
-    }
-
-    if (btnMicro) {
-      btnMicro.addEventListener('click', () => {
-        updateViewModeButtons('micro');
-        this.render.viewMode = 'micro';
-      });
-    }
-
-    if (btnDual) {
-      btnDual.addEventListener('click', () => {
-        updateViewModeButtons('dual');
-        this.render.viewMode = 'macro';
-        this.physics.viewSolute = 'both';
-        setSoluteView('both');
-      });
-    }
-
-    // Paint Tool Selection
+    // 8. Paint Tool Selection & PointerEvent Canvas Painting (Mouse + Touch + Stylus)
     const toolButtons = document.querySelectorAll('.btn-tool');
     toolButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
-        toolButtons.forEach((b) => b.classList.remove('active'));
+        toolButtons.forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-pressed', 'false');
+        });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
         this.activePaintTool = btn.dataset.tool;
       });
     });
@@ -439,136 +477,171 @@ class ControlsManager {
       });
     }
 
-    // Canvas Painting Interaction
     const canvas = this.render.canvas;
-    canvas.addEventListener('mousedown', (e) => {
-      this.isMouseDown = true;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      this.isPointerDown = true;
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      }
       this.handleCanvasPaint(e);
     });
 
-    canvas.addEventListener('mousemove', (e) => {
-      if (this.isMouseDown) {
+    canvas.addEventListener('pointermove', (e) => {
+      if (this.isPointerDown) {
         this.handleCanvasPaint(e);
       }
     });
 
-    window.addEventListener('mouseup', () => {
-      this.isMouseDown = false;
-    });
+    const stopPaint = () => { this.isPointerDown = false; };
+    canvas.addEventListener('pointerup', stopPaint);
+    canvas.addEventListener('pointercancel', stopPaint);
+    window.addEventListener('pointerup', stopPaint);
 
-    // Rate Controls
+    // 9. Simulation Rate Controls
     const speedSlider = document.getElementById('sim-speed');
-    const speedValDisplay = document.getElementById('speed-val');
-
-    const updateRate = (rateSecPerSec) => {
-      this.physics.params.speedMultiplier = rateSecPerSec;
-      let displayStr = `${rateSecPerSec.toFixed(0)}s/s`;
-      if (rateSecPerSec >= 3600) displayStr = `${(rateSecPerSec / 3600).toFixed(1)}h/s`;
-      else if (rateSecPerSec >= 60) displayStr = `${(rateSecPerSec / 60).toFixed(1)}m/s`;
-
-      if (speedValDisplay) speedValDisplay.textContent = displayStr;
-
-      document.querySelectorAll('.btn-speed-preset').forEach((btn) => {
-        const btnRate = parseFloat(btn.dataset.rate);
-        if (Math.abs(btnRate - rateSecPerSec) < 0.5) btn.classList.add('active');
-        else btn.classList.remove('active');
-      });
-    };
-
     if (speedSlider) {
       speedSlider.addEventListener('input', (e) => {
         const sliderVal = parseFloat(e.target.value);
         const rate = Math.pow(3600, (sliderVal - 1) / 99.0);
-        updateRate(rate);
+        this.syncSpeedUI(rate);
       });
     }
 
     document.querySelectorAll('.btn-speed-preset').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetRate = parseFloat(btn.dataset.rate);
-        const sliderVal = 1.0 + 99.0 * (Math.log(targetRate) / Math.log(3600));
-        if (speedSlider) speedSlider.value = sliderVal;
-        updateRate(targetRate);
+        this.syncSpeedUI(targetRate);
       });
     });
 
-    // Toggles
+    // 10. Visual Layer Toggles
     const chkIsolines = document.getElementById('chk-isolines');
     if (chkIsolines) {
+      chkIsolines.checked = this.render.showIsolines;
       chkIsolines.addEventListener('change', (e) => {
         this.render.showIsolines = e.target.checked;
+        this.notifyChange();
       });
     }
 
-    const chkParticles = document.getElementById('chk-particles');
     if (chkParticles) {
+      chkParticles.checked = this.render.showParticles;
       chkParticles.addEventListener('change', (e) => {
         this.render.showParticles = e.target.checked;
+        this.notifyChange();
       });
     }
 
-    // 1D Profile Quantity Toggle: Concentration C(x) vs Chemical Potential u(x)
+    // 11. Chart Toggles
     const btnToggleQuantity = document.getElementById('btn-toggle-profile-quantity');
-    const labelToggleQuantity = document.getElementById('profile-quantity-label');
     if (btnToggleQuantity) {
       btnToggleQuantity.addEventListener('click', () => {
-        if (this.charts.profileQuantity === 'C') {
-          this.charts.profileQuantity = 'u';
-          btnToggleQuantity.classList.add('active');
-          if (labelToggleQuantity) labelToggleQuantity.textContent = 'Plot: u(x)=C/K';
-        } else {
-          this.charts.profileQuantity = 'C';
-          btnToggleQuantity.classList.remove('active');
-          if (labelToggleQuantity) labelToggleQuantity.textContent = 'Plot: C(x)';
-        }
+        this.charts.profileQuantity = this.charts.profileQuantity === 'C' ? 'u' : 'C';
+        const isU = this.charts.profileQuantity === 'u';
+        btnToggleQuantity.classList.toggle('active', isU);
+        btnToggleQuantity.setAttribute('aria-pressed', String(isU));
         this.charts.update();
       });
     }
 
-    // 1D Profile Scale Toggle (Auto-Fit vs Log10)
     const btnToggleScale = document.getElementById('btn-toggle-profile-scale');
-    const labelToggleScale = document.getElementById('profile-scale-label');
     if (btnToggleScale) {
       btnToggleScale.addEventListener('click', () => {
-        if (this.charts.profileScaleMode === 'auto') {
-          this.charts.profileScaleMode = 'log';
-          btnToggleScale.classList.add('active');
-          if (labelToggleScale) labelToggleScale.textContent = 'Log10 Scale';
-        } else {
-          this.charts.profileScaleMode = 'auto';
-          btnToggleScale.classList.remove('active');
-          if (labelToggleScale) labelToggleScale.textContent = 'Auto-Fit Y';
-        }
+        this.charts.profileScaleMode = this.charts.profileScaleMode === 'auto' ? 'log' : 'auto';
+        const isLog = this.charts.profileScaleMode === 'log';
+        btnToggleScale.classList.toggle('active', isLog);
+        btnToggleScale.setAttribute('aria-pressed', String(isLog));
         this.charts.update();
       });
     }
 
-    // Permeation Accumulation Mode Toggle: C_rec(t) vs Instantaneous Flux J(t) = dC/dt
     const btnToggleFluxMode = document.getElementById('btn-toggle-flux-mode');
-    const labelToggleFluxMode = document.getElementById('flux-mode-label');
     if (btnToggleFluxMode) {
       btnToggleFluxMode.addEventListener('click', () => {
-        if (this.charts.fluxPlotMode === 'conc') {
-          this.charts.fluxPlotMode = 'flux';
-          btnToggleFluxMode.classList.add('active');
-          if (labelToggleFluxMode) labelToggleFluxMode.textContent = 'Mode: Flux J(t)';
-        } else {
-          this.charts.fluxPlotMode = 'conc';
-          btnToggleFluxMode.classList.remove('active');
-          if (labelToggleFluxMode) labelToggleFluxMode.textContent = 'Mode: C_rec(t)';
-        }
+        this.charts.fluxPlotMode = this.charts.fluxPlotMode === 'conc' ? 'flux' : 'conc';
+        const isFlux = this.charts.fluxPlotMode === 'flux';
+        btnToggleFluxMode.classList.toggle('active', isFlux);
+        btnToggleFluxMode.setAttribute('aria-pressed', String(isFlux));
         this.charts.update();
       });
     }
 
-    this.syncSlidersFromPhysics();
-    this.updateMetricsUI();
+    // 12. Contextual (i) Help Modal
+    this.initHelpModal();
+  }
+
+  initHelpModal() {
+    const backdrop = document.getElementById('info-modal-backdrop');
+    const btnClose = document.getElementById('info-modal-close');
+    const titleEl = document.getElementById('info-modal-title-text');
+    const bodyEl = document.getElementById('info-modal-body-text');
+    const impactEl = document.getElementById('info-modal-impact-text');
+
+    if (!backdrop) return;
+
+    const closeModal = () => {
+      backdrop.classList.add('hidden');
+    };
+
+    const openModal = (topicId) => {
+      const topic = this.i18n.getHelpTopic(topicId);
+      if (!topic) return;
+      if (titleEl) titleEl.textContent = topic.title;
+      if (bodyEl) bodyEl.textContent = topic.body;
+      if (impactEl) impactEl.textContent = topic.impact;
+      backdrop.classList.remove('hidden');
+      if (btnClose) btnClose.focus();
+    };
+
+    document.querySelectorAll('.info-btn[data-help]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openModal(btn.getAttribute('data-help'));
+      });
+    });
+
+    if (btnClose) btnClose.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    this.closeHelpModal = closeModal;
+  }
+
+  syncSpeedUI(rateSecPerSec) {
+    this.physics.params.speedMultiplier = rateSecPerSec;
+    const speedSlider = document.getElementById('sim-speed');
+    const speedValDisplay = document.getElementById('speed-val');
+
+    if (speedSlider) {
+      const sliderVal = 1.0 + 99.0 * (Math.log(Math.max(1, rateSecPerSec)) / Math.log(3600));
+      speedSlider.value = sliderVal;
+    }
+
+    let displayStr = `${rateSecPerSec.toFixed(0)}s/s`;
+    if (rateSecPerSec >= 3600) displayStr = `${(rateSecPerSec / 3600).toFixed(1)}h/s`;
+    else if (rateSecPerSec >= 60) displayStr = `${(rateSecPerSec / 60).toFixed(1)}m/s`;
+    if (speedValDisplay) speedValDisplay.textContent = displayStr;
+
+    document.querySelectorAll('.btn-speed-preset').forEach((btn) => {
+      const btnRate = parseFloat(btn.dataset.rate);
+      const active = Math.abs(btnRate - rateSecPerSec) < 0.5;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
   }
 
   formatShapeLabel(shape) {
-    if (shape === 'disc') return 'Disc';
-    if (shape === 'rod') return 'Rod';
-    return 'Sphere';
+    if (shape === 'disc') return this.i18n.lang === 'cz' ? 'Disk' : 'Disc';
+    if (shape === 'rod') return this.i18n.lang === 'cz' ? 'Tyčinka' : 'Rod';
+    return this.i18n.lang === 'cz' ? 'Koule' : 'Sphere';
+  }
+
+  formatChiLabel(val) {
+    if (val < -0.05) return `${val.toFixed(2)} (${this.t('chi_badge_attract')})`;
+    if (val > 0.05) return `${val.toFixed(2)} (${this.t('chi_badge_crowd')})`;
+    return `0.00 (${this.t('chi_badge_indep')})`;
   }
 
   bindSlider(sliderId, badgeId, onChange, formatFn = (val) => parseFloat(val).toFixed(2)) {
@@ -580,7 +653,7 @@ class ControlsManager {
         const val = e.target.value;
         if (badge) badge.textContent = formatFn(val);
         onChange(val);
-        this.updateMetricsUI();
+        this.notifyChange();
       });
     }
   }
@@ -601,48 +674,59 @@ class ControlsManager {
     if (this.physics.viewSolute === 'B' && soluteTarget === 'both') soluteTarget = 'B';
 
     this.physics.paintSolute(gridX, gridY, 4, this.activePaintTool, soluteTarget);
+    this.notifyChange();
   }
 
-  exportSimulationCSV() {
+  downloadCSV(filename, content) {
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  exportProfileCSV() {
     const p = this.physics;
     const nx = p.nx;
     const cA = p.getProfile1D('A');
     const uA = p.getPotentialProfile1D('A');
     const pA = p.getPrecipProfile1D('A');
-
     const cB = p.getProfile1D('B');
     const uB = p.getPotentialProfile1D('B');
     const pB = p.getPrecipProfile1D('B');
 
-    let csv = '# 2D Membrane Permeability Simulator - Data Export\n';
-    csv += `# Simulation Time (s):,${p.time.toFixed(3)},Regime:,${p.params.regime},Temperature (C):,${p.params.tempC}\n`;
-    csv += `# Solute A:,${p.params.soluteA.name},K_A=,${p.params.soluteA.partitionK},C_sat_A=,${p.params.soluteA.solubilityLimit}\n`;
-    csv += `# Solute B:,${p.params.soluteB.name},K_B=,${p.params.soluteB.partitionK},C_sat_B=,${p.params.soluteB.solubilityLimit}\n\n`;
-
-    csv += '# PART 1: 1D SPATIAL PROFILE ACROSS MEMBRANE AXIS (x)\n';
-    csv += 'Grid_X,Region,C_free_A (mM),u_A (mM),C_precip_A (mM),C_free_B (mM),u_B (mM),C_precip_B (mM)\n';
+    const rows = [
+      'Grid_X,Region,C_free_A_mM,u_A_mM,C_precip_A_mM,C_free_B_mM,u_B_mM,C_precip_B_mM'
+    ];
     for (let x = 0; x < nx; x++) {
       const region = (x < p.memStart) ? 'Donor' : (x < p.memEnd ? 'Membrane' : 'Receiver');
-      csv += `${x},${region},${cA[x].toFixed(5)},${uA[x].toFixed(5)},${pA[x].toFixed(5)},${cB[x].toFixed(5)},${uB[x].toFixed(5)},${pB[x].toFixed(5)}\n`;
+      rows.push(`${x},${region},${cA[x].toFixed(5)},${uA[x].toFixed(5)},${pA[x].toFixed(5)},${cB[x].toFixed(5)},${uB[x].toFixed(5)},${pB[x].toFixed(5)}`);
     }
+    this.downloadCSV(`permeability_profile_${p.params.regime}_t${Math.round(p.time)}s.csv`, rows.join('\n') + '\n');
+  }
 
-    csv += '\n# PART 2: RECEIVER ACCUMULATION & FLUX TIME-SERIES\n';
-    csv += 'Time (s),C_receiver_A (mM),Flux_J_A (mM/s),C_receiver_B (mM),Flux_J_B (mM/s)\n';
+  exportTimeSeriesCSV() {
+    const p = this.physics;
+    const rows = [
+      'Time_s,C_receiver_A_mM,Flux_J_A_mM_per_s,C_receiver_B_mM,Flux_J_B_mM_per_s'
+    ];
     for (let i = 0; i < p.timeHistory.length; i++) {
       const t = p.timeHistory[i];
       const fh = p.fluxHistory[i];
-      csv += `${t.toFixed(3)},${(fh.concA || 0).toFixed(6)},${(fh.fluxA || 0).toFixed(6)},${(fh.concB || 0).toFixed(6)},${(fh.fluxB || 0).toFixed(6)}\n`;
+      rows.push(`${t.toFixed(3)},${(fh.concA || 0).toFixed(6)},${(fh.fluxA || 0).toFixed(6)},${(fh.concB || 0).toFixed(6)},${(fh.fluxB || 0).toFixed(6)}`);
     }
+    this.downloadCSV(`permeability_timeseries_${p.params.regime}_t${Math.round(p.time)}s.csv`, rows.join('\n') + '\n');
+  }
 
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `membrane_permeability_t${Math.round(p.time)}s.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  syncManualRadiusBadges() {
+    const bA = document.getElementById('badge-manual-A');
+    const bB = document.getElementById('badge-manual-B');
+    if (bA) bA.classList.toggle('hidden', !this.physics.params.soluteA.manualRadiusOverride);
+    if (bB) bB.classList.toggle('hidden', !this.physics.params.soluteB.manualRadiusOverride);
   }
 
   syncSlidersFromPhysics() {
@@ -657,49 +741,40 @@ class ControlsManager {
       if (badge) badge.textContent = formatted;
     };
 
-    const mwBadgeA = document.getElementById('val-soluteA-mw');
-    if (mwBadgeA) mwBadgeA.textContent = `${sA.mwDa || 206} Da`;
-    const mwBadgeB = document.getElementById('val-soluteB-mw');
-    if (mwBadgeB) mwBadgeB.textContent = `${sB.mwDa || 194} Da`;
+    const syncOne = (key, s) => {
+      const pfx = `solute${key}`;
+      const rh = this.physics.computeHydrodynamicRadius(s);
+      const mwBadge = document.getElementById(`val-${pfx}-mw`);
+      if (mwBadge) mwBadge.textContent = `${s.mwDa || 200} Da`;
 
-    // Solute A sliders
-    setVal('slider-soluteA-conc', 'val-soluteA-conc', sA.initialConc, `${sA.initialConc.toFixed(1)} mM`);
-    setVal('slider-soluteA-sat', 'val-soluteA-sat', sA.solubilityLimit || 1.2, `${(sA.solubilityLimit || 1.2).toFixed(2)} mM`);
-    setVal('slider-soluteA-crystrate', 'val-soluteA-crystrate', sA.crystRate !== undefined ? sA.crystRate : 0.15, `${(sA.crystRate !== undefined ? sA.crystRate : 0.15).toFixed(2)} s⁻¹`);
-    setVal('slider-soluteA-fouling', 'val-soluteA-fouling', sA.foulingFactor !== undefined ? sA.foulingFactor : 0.6, (sA.foulingFactor !== undefined ? sA.foulingFactor : 0.6).toFixed(2));
-    setVal('slider-soluteA-partition', 'val-soluteA-partition', sA.partitionK, sA.partitionK.toFixed(2));
-    setVal('slider-soluteA-radius', 'val-soluteA-radius', sA.radiusNm, `${sA.radiusNm.toFixed(2)} nm`);
-    setVal('slider-soluteA-aspect', 'val-soluteA-aspect', sA.aspectRatio || 1.0, `${this.formatShapeLabel(sA.soluteShape)} (p=${(sA.aspectRatio || 1.0).toFixed(1)})`);
-    setVal('slider-soluteA-hydration', 'val-soluteA-hydration', sA.hydration || 0, (sA.hydration || 0).toFixed(2));
-    setVal('slider-soluteA-affinity', 'val-soluteA-affinity', sA.membraneAffinity || 0.5, (sA.membraneAffinity || 0.5).toFixed(2));
+      const selType = document.getElementById(`select-${pfx}-type`);
+      if (selType && s.presetKey) selType.value = s.presetKey;
 
-    const selShapeA = document.getElementById('select-soluteA-shape');
-    if (selShapeA) selShapeA.value = sA.soluteShape || 'sphere';
+      setVal(`slider-${pfx}-conc`, `val-${pfx}-conc`, s.initialConc, `${s.initialConc.toFixed(1)} mM`);
+      setVal(`slider-${pfx}-sat`, `val-${pfx}-sat`, s.solubilityLimit || 1.2, `${(s.solubilityLimit || 1.2).toFixed(2)} mM`);
+      setVal(`slider-${pfx}-crystrate`, `val-${pfx}-crystrate`, s.crystRate !== undefined ? s.crystRate : 0.15, `${(s.crystRate !== undefined ? s.crystRate : 0.15).toFixed(2)} s⁻¹`);
+      setVal(`slider-${pfx}-fouling`, `val-${pfx}-fouling`, s.foulingFactor !== undefined ? s.foulingFactor : 0.6, (s.foulingFactor !== undefined ? s.foulingFactor : 0.6).toFixed(2));
+      setVal(`slider-${pfx}-partition`, `val-${pfx}-partition`, s.partitionK, s.partitionK.toFixed(2));
+      setVal(`slider-${pfx}-radius`, `val-${pfx}-radius`, rh, `${rh.toFixed(2)} nm`);
+      setVal(`slider-${pfx}-aspect`, `val-${pfx}-aspect`, s.aspectRatio || 1.0, `${this.formatShapeLabel(s.soluteShape)} (p=${(s.aspectRatio || 1.0).toFixed(1)})`);
+      setVal(`slider-${pfx}-hydration`, `val-${pfx}-hydration`, s.hydration || 0, (s.hydration || 0).toFixed(2));
+      setVal(`slider-${pfx}-affinity`, `val-${pfx}-affinity`, s.membraneAffinity || 0.5, (s.membraneAffinity || 0.5).toFixed(2));
 
-    // Solute B sliders
-    setVal('slider-soluteB-conc', 'val-soluteB-conc', sB.initialConc, `${sB.initialConc.toFixed(1)} mM`);
-    setVal('slider-soluteB-sat', 'val-soluteB-sat', sB.solubilityLimit || 0.6, `${(sB.solubilityLimit || 0.6).toFixed(2)} mM`);
-    setVal('slider-soluteB-crystrate', 'val-soluteB-crystrate', sB.crystRate !== undefined ? sB.crystRate : 0.12, `${(sB.crystRate !== undefined ? sB.crystRate : 0.12).toFixed(2)} s⁻¹`);
-    setVal('slider-soluteB-fouling', 'val-soluteB-fouling', sB.foulingFactor !== undefined ? sB.foulingFactor : 0.4, (sB.foulingFactor !== undefined ? sB.foulingFactor : 0.4).toFixed(2));
-    setVal('slider-soluteB-partition', 'val-soluteB-partition', sB.partitionK, sB.partitionK.toFixed(2));
-    setVal('slider-soluteB-radius', 'val-soluteB-radius', sB.radiusNm, `${sB.radiusNm.toFixed(2)} nm`);
-    setVal('slider-soluteB-aspect', 'val-soluteB-aspect', sB.aspectRatio || 1.0, `${this.formatShapeLabel(sB.soluteShape)} (p=${(sB.aspectRatio || 1.0).toFixed(1)})`);
-    setVal('slider-soluteB-hydration', 'val-soluteB-hydration', sB.hydration || 0, (sB.hydration || 0).toFixed(2));
-    setVal('slider-soluteB-affinity', 'val-soluteB-affinity', sB.membraneAffinity || 0.5, (sB.membraneAffinity || 0.5).toFixed(2));
+      const selShape = document.getElementById(`select-${pfx}-shape`);
+      if (selShape) selShape.value = s.soluteShape || 'sphere';
+    };
 
-    const selShapeB = document.getElementById('select-soluteB-shape');
-    if (selShapeB) selShapeB.value = sB.soluteShape || 'sphere';
+    syncOne('A', sA);
+    syncOne('B', sB);
+    this.syncManualRadiusBadges();
 
-    // Interaction slider
     const chi = p.interactAB || 0;
-    const chiLabel = chi < -0.05 ? `${chi.toFixed(2)} (Attraction)` : (chi > 0.05 ? `${chi.toFixed(2)} (Crowding)` : '0.00 (Independent)');
-    setVal('slider-interact-AB', 'val-interact-AB', chi, chiLabel);
+    setVal('slider-interact-AB', 'val-interact-AB', chi, this.formatChiLabel(chi));
 
-    // Membrane sliders
     const selLipid = document.getElementById('select-lipid-preset');
     if (selLipid && p.lipidPreset) selLipid.value = p.lipidPreset;
 
-    setVal('slider-temp', 'val-temp', p.tempC || 37.0, `${(p.tempC || 37.0).toFixed(1)} \u00B0C`);
+    setVal('slider-temp', 'val-temp', p.tempC || 37.0, `${(p.tempC || 37.0).toFixed(1)} °C`);
     setVal('slider-order', 'val-order', p.order, p.order.toFixed(2));
     setVal('slider-fluidity', 'val-fluidity', p.fluidity, p.fluidity.toFixed(2));
     setVal('slider-thickness', 'val-thickness', p.thicknessNm, `${p.thicknessNm.toFixed(1)} nm`);
@@ -723,6 +798,7 @@ class ControlsManager {
     setElemText('m-dwat-A', `${metrics.soluteA.dWaterCm2s} cm²/s`);
     setElemText('m-dmem-A', `${metrics.soluteA.dMemCm2s} cm²/s`);
     setElemText('m-P-A', `${metrics.soluteA.P_str} cm/s`);
+    setElemText('m-logK-A', metrics.soluteA.logK_str);
     setElemText('m-logP-A', metrics.soluteA.logP_str);
     setElemText('m-sat-A', `${metrics.soluteA.solubilityLimit} mM`);
     setElemText('m-precip-A', `${metrics.soluteA.precipPct} %`);
@@ -732,6 +808,7 @@ class ControlsManager {
     setElemText('m-dwat-B', `${metrics.soluteB.dWaterCm2s} cm²/s`);
     setElemText('m-dmem-B', `${metrics.soluteB.dMemCm2s} cm²/s`);
     setElemText('m-P-B', `${metrics.soluteB.P_str} cm/s`);
+    setElemText('m-logK-B', metrics.soluteB.logK_str);
     setElemText('m-logP-B', metrics.soluteB.logP_str);
     setElemText('m-sat-B', `${metrics.soluteB.solubilityLimit} mM`);
     setElemText('m-precip-B', `${metrics.soluteB.precipPct} %`);

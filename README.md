@@ -2,8 +2,11 @@
 
 An interactive, high-performance web application for visualizing and simulating 2D non-steady-state dual-solute diffusion, cross-solute interactions, concentration-dependent solubility limits, crystallization kinetics, and passive permeation across lipid bilayer membranes.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-00F2FE?style=for-the-badge&logo=github)](https://karelberka.github.io/2D-permeability-simulator/)
-[![License](https://img.shields.io/badge/License-MIT-00F5D4?style=for-the-badge)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-00F2FE?style=for-the-badge&logo=github)](https://chemdatalab.github.io/2D-permeability-simulator/)
+[![CI Tests](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/ci.yml)
+[![JOSE Paper Draft](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/jose-paper.yml/badge.svg)](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/jose-paper.yml)
+[![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-00F5D4?style=for-the-badge)](LICENSE)
+[![OER License: CC BY 4.0](https://img.shields.io/badge/OER%20License-CC%20BY%204.0-lightgrey?style=for-the-badge)](education/LICENSE)
 
 ---
 
@@ -37,9 +40,11 @@ $$C_{\text{membrane}} = K \cdot C_{\text{water}}$$
 
 ### 2. Cross-Solute Coupling & Interactions ($\chi_{AB}$)
 Mutual interactions between Solute A and Solute B in concentrated mixtures are captured via interaction parameter $\chi_{AB}$:
-- **Steric Crowding / Repulsion ($\chi_{AB} > 0$):** High local concentration of Solute B reduces effective available volume for Solute A:
-  $$u_A^{\text{eff}} = \frac{u_A}{1 + 0.3 \, \chi_{AB} \, C_B}$$
-- **Co-Transport / Attraction ($\chi_{AB} < 0$):** Facilitated transport through weak mutual associations.
+- **Steric Crowding / Repulsion ($\chi_{AB} > 0$):** High local concentration of Solute B reduces local diffusivity of Solute A:
+  $$D_{A,\text{eff}} = \frac{D_A}{1 + 0.45 \, \chi_{AB} \, C_B}$$
+- **Co-Transport / Attraction ($\chi_{AB} < 0$):** Facilitated mobility via permeation enhancers or co-solvents:
+  $$D_{A,\text{eff}} = D_A \left(1 + 0.45 \, |\chi_{AB}| \, \min(3, C_B)\right)$$
+- **Cross-Potential Drift:** Coupled pairwise flux additionally includes a saturated cross-gradient term $-0.08 \, \chi_{AB} \frac{\bar{C}}{\bar{C} + 0.25} \nabla u_{\text{other}}$ while strictly conserving mass for each solute.
 
 ---
 
@@ -103,17 +108,28 @@ $$D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \t
 
 ## 🚀 Key Features & Highlights
 
-- **Dual-Solute Simulation**: Simultaneous tracking and visualization of **Solute A (Blue)** and **Solute B (Red)** with individual partition coefficients, hydrodynamic radii, and initial concentrations.
-- **Physical Regime Switch**: One-click toggle between **💧 Infinite Dilution Mode** and **💎 Crystallization Mode**.
-- **Visual Crystallization & Cake Layer**: Shimmering diamond micro-crystals on the 2D canvas and visible membrane surface crust.
-- **Dual Visualizers**:
-  - *Macro Heatmap*: Single-solute or composite dual-solute RGB heatmap overlay with dynamic isolines.
-  - *Micro View*: Animated lipid bilayer heads/tails responding to lipid order $S$ and fluidity $\eta$.
-  - *Dual Solute Mode*: Direct toolbar toggle for simultaneous multi-solute inspection.
-- **Dynamic 1D & Time-Series Charts**:
-  - *1D Concentration Profile $C(x)$*: Real-time cross-sectional averages showing free monomers, shaded precipitate layers, and dashed $C_{\text{sat}}$ threshold lines, with Auto-Fit and $\log_{10}$ scaling modes.
-  - *Permeation Accumulation $J(t)$*: Receiver chamber accumulation showing saturation plateaus and fouling lag.
-- **Comparative Metrics Table**: Side-by-side comparison of $D_{\text{wat}}$, $D_{\text{mem}}$, $P_{\text{eff}}$, $\log_{10}P$, $C_{\text{sat}}$, % Precipitated, and $\tau_{\text{lag}}$.
+- **Classroom vs. Expert Modes & 1-Click Lab Scenarios**: Toggle between a streamlined **🎓 Classroom** view (with 1-click presets aligned directly to the 4 inquiry lab modules) and **🔬 Expert** mode exposing all 27 physicochemical parameters and persistent source/sink paint tools.
+- **Bilingual UI (EN / CZ)**: Zero-build client-side language toggle (`EN` default for international OER / JOSE; one-click `CZ` or `?lang=cz` URL parameter for Czech classrooms).
+- **Dual-Solute Simulation**: Simultaneous tracking and visualization of **Solute A (Blue, solid curve)** and **Solute B (Red, dashed curve for CVD accessibility)** with individual partition coefficients, hydrodynamic radii, and initial concentrations.
+- **Physical Regime Switch**: One-click toggle between **💧 Infinite Dilution Mode** (hiding inactive crystallization sliders) and **💎 Crystallization Mode**.
+- **Visual Crystallization & Cake Layer**: Shimmering micro-crystals on the 2D canvas and visible membrane surface crust.
+- **Orthogonal Visualizers**:
+  - *Heatmap / Bilayer (Micro) View*: Independently switchable from solute display (`Both A+B`, `Solute A`, `Solute B`), with dynamic numeric color-bar legend and animated lipid bilayers.
+- **Dynamic HiDPI 1D & Time-Series Charts**:
+  - *1D Spatial Profile*: Real-time toggle between concentration $C(x)$ (showing free monomers, shaded precipitates, and $C_{\text{sat}}$ lines) and continuous chemical potential $u(x) = C/K$, with Linear and $\log_{10}$ Y-axis scaling.
+  - *Receiver Accumulation $C_{\text{rec}}(t)$ / Instantaneous Flux $J(t)$*: Full-history receiver accumulation and derivative flux curves showing saturation plateaus and fouling lag, plus clean single-schema CSV exports.
+- **Comparative Metrics Table**: Side-by-side comparison of $D_{\text{wat}}$, $D_{\text{mem}}$, $P_{\text{eff}}$, $\log_{10} K$, $\log_{10} P_{\text{eff}}$, $C_{\text{sat}}$, % Precipitated, and microscopic bilayer lag time $\tau_{\text{lag}}$, with contextual `(i)` parameter help popovers.
+
+---
+
+## 🎓 Teaching & Classroom Adoption (OER)
+
+The simulator is designed for immediate classroom adoption (60–90 minute lectures, flipped classrooms, or virtual laboratory sessions) in **Biophysics**, **Physical Chemistry**, **Biopharmaceutics**, and **Pharmacokinetics**:
+
+- **Student Lab Worksheet ([education/STUDENT_LAB_WORKSHEET.md](education/STUDENT_LAB_WORKSHEET.md)):** Four guided **Predict–Observe–Explain (POE)** modules covering (1) $K$ vs. $D$ minisimulators, (2) Overton's rule, chemical potential continuity, and lag time $\tau_{\text{lag}}$ across POPC vs. DPPC membranes, (3) BCS Class II supersaturation ("spring-and-parachute" effect) and membrane caking, and (4) dual-solute excipient interactions ($\chi_{AB}$).
+- **Instructor Teaching Guide ([education/INSTRUCTOR_TEACHING_GUIDE.md](education/INSTRUCTOR_TEACHING_GUIDE.md)):** Misconception notes, complete solution key, and a 100-point grading rubric.
+- **30-Minute Classroom Pilot Kit ([EN](education/CLASSROOM_PILOT_30MIN_EN.md) / [CZ](education/CLASSROOM_PILOT_30MIN_CZ.md)):** Ready-to-run lecture/seminar activity with an anonymous 3-question Pre/Post concept check, instructor key, 3-item usability survey, and observation log.
+- **Zero-Install Access:** Students can open the [Live Demo](https://chemdatalab.github.io/2D-permeability-simulator/) directly in any modern browser or run it offline via `python -m http.server 8080`.
 
 ---
 
@@ -121,30 +137,40 @@ $$D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \t
 
 ```
 2D-permeability-simulator/
+├── .github/
+│   └── workflows/
+│       ├── ci.yml                  # Automated Node.js syntax & physics test CI
+│       └── jose-paper.yml          # OpenJournals Inara build for JOSE PDF/JATS
 ├── index.html                      # HTML5 layout, toolbar, regime toggle & side-by-side metrics
 ├── css/
 │   └── styles.css                  # Scientific UI styling (Light/Dark themes), responsive grid
 ├── js/
-│   ├── physics.js                  # 2D coupled Fickian PDE solver, crystallization kinetics & particle engine
-│   ├── render.js                   # Heatmap renderer, lipid bilayer animation & crystal graphics
-│   ├── charts.js                   # Dynamic 1D C(x) profiles, C_sat lines & J(t) accumulation charts
+│   ├── presets.js                  # Deterministic defaults, solute/lipid presets & Lab Scenarios
+│   ├── i18n.js                     # Zero-build EN/CZ translations & contextual (i) help topics
+│   ├── physics.js                  # 2D mass-conserving finite-volume Fickian PDE solver & crystallization
+│   ├── render.js                   # Sprite-cached particles, composite heatmap, bilayer & crystal renderer
+│   ├── charts.js                   # HiDPI 1D C(x)/u(x) profiles & C_rec(t)/J(t) CVD-accessible charts
 │   ├── minisims.js                 # Educational minisimulators for partition (K) and diffusion (D)
-│   ├── controls.js                 # User interaction bindings, presets, regime switch & slider handlers
-│   └── app.js                      # Animation loop orchestrator & state manager
-├── paper/                          # Publication package for Journal of Open Source Software (JOSS)
-│   ├── paper.md                    # JOSS submission manuscript
+│   ├── controls.js                 # Classroom/Expert UI, PointerEvent painting, help modal & CSV export
+│   └── app.js                      # Frame-rate-independent ES module animation loop & keyboard shortcuts
+├── scripts/
+│   └── check-syntax.js             # Cross-platform Node.js ES module syntax verifier
+├── paper/                          # Publication package for Journal of Open Source Education (JOSE)
+│   ├── paper.md                    # JOSE submission manuscript
 │   └── paper.bib                   # BibTeX references
-├── education/                      # Educational & Pharmacy Curriculum Publication Package
-│   ├── JOURNAL_SELECTION_GUIDE.md  # Detailed comparison of JOSS, AJPE, CPTL, JCE, and BAMBEd
-│   ├── PHARMACY_EDUCATION_MANUSCRIPT.md # Full educational manuscript draft for pharmacy education
+├── education/                      # Open Educational Resources (OER) Package (CC-BY-4.0)
+│   ├── LICENSE                     # Creative Commons Attribution 4.0 (CC BY 4.0) license
+│   ├── CLASSROOM_PILOT_30MIN_EN.md # 30-minute lecture/seminar pilot & Pre/Post check (EN)
+│   ├── CLASSROOM_PILOT_30MIN_CZ.md # 30-minute lecture/seminar pilot & Pre/Post check (CZ)
 │   ├── STUDENT_LAB_WORKSHEET.md    # Guided student inquiry worksheet (BCS case studies)
 │   └── INSTRUCTOR_TEACHING_GUIDE.md# Solution key, pedagogy guide & grading rubric
 ├── tests/
-│   └── physics.test.js             # Automated headless regression test suite (14/14 tests)
+│   └── physics.test.js             # Automated Node.js test suite (node:test, 12/12 suites passing)
+├── package.json                    # Node.js metadata, npm test & syntax check scripts
 ├── CITATION.cff                    # Citation metadata for academic tracking
 ├── CONTRIBUTING.md                 # Contribution guidelines
 ├── CODE_OF_CONDUCT.md             # Contributor Covenant code of conduct
-├── LICENSE                         # MIT License
+├── LICENSE                         # MIT License (software source code)
 └── README.md                       # Application documentation & scientific formulation
 ```
 
@@ -154,7 +180,7 @@ $$D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \t
 
 1. **Clone Repository**:
    ```bash
-   git clone https://github.com/KarelBerka/2D-permeability-simulator.git
+   git clone https://github.com/chemdatalab/2D-permeability-simulator.git
    cd 2D-permeability-simulator
    ```
 
@@ -167,7 +193,12 @@ $$D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \t
 
 3. **Run Automated Test Suite**:
    ```bash
+   npm test
+   # or directly:
    node tests/physics.test.js
+
+   # Syntax check across all JS modules:
+   npm run lint:syntax
    ```
 
 ---
@@ -194,17 +225,24 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 6. **Walter, A., & Gutknecht, J. (1986).** *Permeability of small nonelectrolytes through lipid bilayer membranes.* The Journal of Membrane Biology, 90(3), 207–217. [DOI: 10.1007/BF01870126](https://doi.org/10.1007/BF01870126)
    > *Experimental determination of small molecule permeability across planar lipid bilayer membranes and testing the limits of Overton's rule.*
 
-7. **Berka, K., et al.** *Computational studies of membrane permeability, free energy barriers, and drug transport across phospholipid bilayers.* [Google Scholar Profile](https://scholar.google.com/citations?user=KarelBerka)
+7. **Berka, K., et al.** *Computational studies of membrane permeability, free energy barriers, and drug transport across phospholipid bilayers.* [ORCID: 0000-0001-9472-2589](https://orcid.org/0000-0001-9472-2589)
+
+---
+
+## 🔬 Acknowledgments
+
+> This work was supported by the Czech Science Foundation (GAČR, grant no. 24-11986S), the Ministry of Education, Youth and Sports of the Czech Republic through the ELIXIR-CZ research infrastructure (LM2023055), the Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, and in part by Google through complimentary access to [Google Antigravity](https://antigravity.google/) Ultra to accelerate scientific and educational software workflows. The codebase, physical equations, and educational materials were independently cross-checked with Claude Opus 5.0 and verified by the authors.
 
 ---
 
 ## 📜 License
 
-Distributed under the **MIT License**. See `LICENSE` for details.
+- **Software source code:** Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
+- **Educational materials (`education/`):** Distributed under the **Creative Commons Attribution 4.0 International (CC BY 4.0)** license. See [education/LICENSE](education/LICENSE) for details.
 
 ---
 
 ## ✉ Contact & Contributions
 
-Created & maintained by **Karel Berka**. Contributions, suggestions, and scientific feedback are welcome!
-- Repository: [https://github.com/KarelBerka/2D-permeability-simulator](https://github.com/KarelBerka/2D-permeability-simulator)
+Created & maintained by **Kateřina Storchmannová**, **Yevgen Yurenko**, **Václav Bazgier**, **Jindřich Lněnička**, and **Karel Berka** (Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc). Contributions, suggestions, and scientific feedback are welcome!
+- Repository: [https://github.com/chemdatalab/2D-permeability-simulator](https://github.com/chemdatalab/2D-permeability-simulator)

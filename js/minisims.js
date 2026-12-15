@@ -1,18 +1,56 @@
 /**
  * minisims.js - Isolated Mini-Simulators for Key Permeability Parameters
  * 1. Partition Coefficient K (Membrane-Water Phase Equilibrium with Exact Detailed Balance)
- * 2. Diffusion Coefficient D (Stokes-Einstein Brownian Motion & Dispersion)
- * 3. Overton Synthesis: P = K * D_mem / d (Unified with Main Physics Engine)
+ * 2. Diffusion Coefficient D (Brownian Motion & Unified Lipid Core Mobility)
+ * 3. Overton Synthesis: P = K * D_mem / d (Synchronized with Main Physics Engine)
  */
 
-class MiniSimulators {
-  constructor(mainPhysics, mainControls) {
+import { MINISIM_K_PRESETS } from './presets.js';
+
+export class MiniSimulators {
+  constructor(mainPhysics, mainControls, i18n, onStateChange) {
     this.mainPhysics = mainPhysics;
     this.mainControls = mainControls;
+    this.i18n = i18n;
+    this.onStateChange = onStateChange;
+
+    this.isVisible = true;
+    this._domTick = 0;
 
     this.initPartitionSim();
     this.initDiffusionSim();
     this.initSynthesis();
+    this.setupVisibilityObserver();
+  }
+
+  t(key, vars) {
+    return this.i18n ? this.i18n.t(key, vars) : key;
+  }
+
+  setupVisibilityObserver() {
+    const section = document.getElementById('educational-minisims');
+    if (!section || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          this.isVisible = entry.isIntersecting;
+        }
+      },
+      { rootMargin: '120px 0px' }
+    );
+    observer.observe(section);
+  }
+
+  refreshLanguage() {
+    const btnPartPlay = document.getElementById('minisim-k-play');
+    if (btnPartPlay) btnPartPlay.textContent = this.partRunning ? this.t('btn_pause') : this.t('btn_play');
+    const btnDiffPlay = document.getElementById('minisim-diff-play');
+    if (btnDiffPlay) btnDiffPlay.textContent = this.diffRunning ? this.t('btn_pause') : this.t('btn_play');
+
+    this.updateDiffMetricsUI();
+    this.updateSynthesisUI();
+    this.drawPartitionSim(true);
+    this.drawDiffusionSim();
   }
 
   /* =========================================================
@@ -29,8 +67,6 @@ class MiniSimulators {
     this.targetK = 3.05; // Default Ibuprofen K
     this.partParticles = [];
     this.numPartParticles = 160;
-
-    // Boundary interface at 50% width (equal volumes V_water = V_lipid)
     this.interfaceX = this.partW * 0.5;
 
     this.resetPartitionParticles();
@@ -39,10 +75,7 @@ class MiniSimulators {
 
   resetPartitionParticles() {
     this.partParticles = [];
-    // Initialize near equilibrium distribution so students can also watch relaxation when K is changed
-    const pLipid = this.targetK / (1.0 + this.targetK);
     for (let i = 0; i < this.numPartParticles; i++) {
-      // Start in water so students observe partitioning into the membrane
       const x = Math.random() * (this.interfaceX - 16) + 8;
       const y = Math.random() * (this.partH - 16) + 8;
       const angle = Math.random() * Math.PI * 2;
@@ -55,6 +88,7 @@ class MiniSimulators {
         phase: 'water'
       });
     }
+    this.drawPartitionSim(true);
   }
 
   bindPartitionControls() {
@@ -68,7 +102,7 @@ class MiniSimulators {
     const updateK = (val) => {
       this.targetK = parseFloat(val);
       if (badgeK) badgeK.textContent = this.targetK.toFixed(2);
-      if (badgeLogP) badgeLogP.textContent = Math.log10(this.targetK).toFixed(2);
+      if (badgeLogP) badgeLogP.textContent = Math.log10(Math.max(1e-4, this.targetK)).toFixed(2);
       if (sliderK) sliderK.value = this.targetK;
       this.updateSynthesisUI();
     };
@@ -82,15 +116,8 @@ class MiniSimulators {
 
     if (presetSelect) {
       presetSelect.addEventListener('change', (e) => {
-        const presets = {
-          hydrophilic: 0.05,
-          caffeine: 0.15,
-          neutral: 1.00,
-          ibuprofen: 3.05,
-          steroid: 7.50
-        };
-        if (presets[e.target.value] !== undefined) {
-          updateK(presets[e.target.value]);
+        if (MINISIM_K_PRESETS[e.target.value] !== undefined) {
+          updateK(MINISIM_K_PRESETS[e.target.value]);
         }
       });
     }
@@ -104,7 +131,7 @@ class MiniSimulators {
     if (btnPlay) {
       btnPlay.addEventListener('click', () => {
         this.partRunning = !this.partRunning;
-        btnPlay.textContent = this.partRunning ? '⏸ Pause' : '▶ Play';
+        btnPlay.textContent = this.partRunning ? this.t('btn_pause') : this.t('btn_play');
       });
     }
   }
@@ -117,24 +144,18 @@ class MiniSimulators {
     const w = this.partW;
     const h = this.partH;
 
-    // Speed in water and lipid:
     const vWater = 1.9;
     const vLipid = 1.3;
 
-    // Exact Detailed Balance at the interface:
-    // Flux(water -> lipid) = C_water * vWater * pEnterLipid
-    // Flux(lipid -> water) = C_lipid * vLipid * pEnterWater
-    // At equilibrium, C_lipid / C_water = K  ==>  pEnterLipid / pEnterWater = K * (vLipid / vWater)
+    // Exact Detailed Balance: pEnterLipid / pEnterWater = K * (vLipid / vWater)
     const fluxRatio = K * (vLipid / vWater);
     const pEnterLipid = fluxRatio >= 1.0 ? 0.90 : 0.90 * fluxRatio;
     const pEnterWater = fluxRatio >= 1.0 ? (0.90 / fluxRatio) : 0.90;
 
-    for (let p of this.partParticles) {
-      // Brownian thermal fluctuation
+    for (const p of this.partParticles) {
       p.vx += (Math.random() - 0.5) * 0.45;
       p.vy += (Math.random() - 0.5) * 0.45;
 
-      // Maintain phase thermal speed
       const spd = Math.hypot(p.vx, p.vy);
       const targetSpd = (p.x >= boundaryX) ? vLipid : vWater;
       if (spd > 0.01) {
@@ -144,9 +165,7 @@ class MiniSimulators {
 
       const nextX = p.x + p.vx;
 
-      // Check crossing of phase interface
       if (p.x < boundaryX && nextX >= boundaryX) {
-        // Trying to enter Lipid Phase from Water
         if (Math.random() < pEnterLipid) {
           p.x = nextX;
           p.phase = 'lipid';
@@ -155,7 +174,6 @@ class MiniSimulators {
           p.x = boundaryX - 1;
         }
       } else if (p.x >= boundaryX && nextX < boundaryX) {
-        // Trying to enter Water Phase from Lipid
         if (Math.random() < pEnterWater) {
           p.x = nextX;
           p.phase = 'water';
@@ -167,7 +185,6 @@ class MiniSimulators {
         p.x = nextX;
       }
 
-      // Outer boundaries bounce
       if (p.x < p.radius) { p.x = p.radius; p.vx = Math.abs(p.vx); }
       if (p.x > w - p.radius) { p.x = w - p.radius; p.vx = -Math.abs(p.vx); }
       if (p.y < p.radius) { p.y = p.radius; p.vy = Math.abs(p.vy); }
@@ -177,7 +194,7 @@ class MiniSimulators {
     }
   }
 
-  drawPartitionSim() {
+  drawPartitionSim(forceDOM = false) {
     if (!this.partCtx) return;
     const ctx = this.partCtx;
     const w = this.partW;
@@ -187,15 +204,12 @@ class MiniSimulators {
 
     ctx.clearRect(0, 0, w, h);
 
-    // Left Phase: Water (Aqueous, polar)
-    ctx.fillStyle = isLight ? 'rgba(56, 189, 248, 0.15)' : 'rgba(12, 74, 110, 0.28)';
+    ctx.fillStyle = isLight ? 'rgba(56, 189, 248, 0.14)' : 'rgba(12, 74, 110, 0.28)';
     ctx.fillRect(0, 0, midX, h);
 
-    // Right Phase: Lipid / Hydrocarbon (Non-polar)
     ctx.fillStyle = isLight ? 'rgba(251, 191, 36, 0.18)' : 'rgba(120, 53, 15, 0.32)';
     ctx.fillRect(midX, 0, w - midX, h);
 
-    // Interface boundary line
     ctx.strokeStyle = isLight ? 'rgba(14, 165, 233, 0.9)' : 'rgba(56, 189, 248, 0.7)';
     ctx.lineWidth = 2.5;
     ctx.setLineDash([5, 4]);
@@ -205,56 +219,52 @@ class MiniSimulators {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Phase Headers
     ctx.font = '600 11px Inter, sans-serif';
     ctx.fillStyle = isLight ? '#0369a1' : '#38bdf8';
     ctx.textAlign = 'center';
-    ctx.fillText('💧 AQUEOUS PHASE (Water)', midX * 0.5, 18);
+    ctx.fillText(this.t('minisim1_canvas_water'), midX * 0.5, 18);
 
     ctx.fillStyle = isLight ? '#b45309' : '#fbbf24';
-    ctx.fillText('🛡️ LIPID PHASE (Membrane)', midX + (w - midX) * 0.5, 18);
+    ctx.fillText(this.t('minisim1_canvas_lipid'), midX + (w - midX) * 0.5, 18);
 
-    // Draw Particles & Count per Phase
     let countWater = 0;
     let countLipid = 0;
 
-    for (let p of this.partParticles) {
-      if (p.x < midX) countWater++;
+    for (const p of this.partParticles) {
+      const isWaterSide = (p.x < midX);
+      if (isWaterSide) countWater++;
       else countLipid++;
 
-      const isWaterSide = (p.x < midX);
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-
-      if (isWaterSide) {
-        ctx.fillStyle = isLight ? '#0284c7' : '#38bdf8';
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      } else {
-        ctx.fillStyle = isLight ? '#d97706' : '#f59e0b';
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      }
+      ctx.fillStyle = isWaterSide
+        ? (isLight ? '#0284c7' : '#38bdf8')
+        : (isLight ? '#d97706' : '#f59e0b');
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.fill();
       ctx.lineWidth = 1;
       ctx.stroke();
     }
 
-    // Update real-time partition metrics in DOM
-    const badgeNWater = document.getElementById('minisim-part-nwater');
-    const badgeNLipid = document.getElementById('minisim-part-nlipid');
-    const badgeKObs = document.getElementById('minisim-k-obs');
-    const barWater = document.getElementById('minisim-split-water');
-    const barLipid = document.getElementById('minisim-split-lipid');
+    // Throttle DOM updates to ~10 Hz (every 6 frames) unless forced
+    if (forceDOM || this._domTick % 6 === 0) {
+      const badgeNWater = document.getElementById('minisim-part-nwater');
+      const badgeNLipid = document.getElementById('minisim-part-nlipid');
+      const badgeKObs = document.getElementById('minisim-k-obs');
+      const barWater = document.getElementById('minisim-split-water');
+      const barLipid = document.getElementById('minisim-split-lipid');
 
-    const total = countWater + countLipid;
-    const pctWater = total > 0 ? (countWater / total * 100) : 50;
-    const pctLipid = total > 0 ? (countLipid / total * 100) : 50;
-    const kObs = countWater > 0 ? (countLipid / countWater) : this.targetK;
+      const total = countWater + countLipid;
+      const pctWater = total > 0 ? (countWater / total * 100) : 50;
+      const pctLipid = total > 0 ? (countLipid / total * 100) : 50;
+      const kObs = countWater > 0 ? (countLipid / countWater) : this.targetK;
 
-    if (badgeNWater) badgeNWater.textContent = countWater;
-    if (badgeNLipid) badgeNLipid.textContent = countLipid;
-    if (badgeKObs) badgeKObs.textContent = kObs.toFixed(2);
-    if (barWater) barWater.style.width = `${pctWater.toFixed(1)}%`;
-    if (barLipid) barLipid.style.width = `${pctLipid.toFixed(1)}%`;
+      if (badgeNWater) badgeNWater.textContent = countWater;
+      if (badgeNLipid) badgeNLipid.textContent = countLipid;
+      if (badgeKObs) badgeKObs.textContent = kObs.toFixed(2);
+      if (barWater) barWater.style.width = `${pctWater.toFixed(1)}%`;
+      if (barLipid) barLipid.style.width = `${pctLipid.toFixed(1)}%`;
+    }
   }
 
   /* =========================================================
@@ -271,30 +281,37 @@ class MiniSimulators {
     this.diffParticles = [];
     this.numDiffParticles = 120;
 
-    // Physical Parameters
-    this.diffRadiusNm = 0.45; // nm (Ibuprofen rh)
-    this.diffMedium = 'water'; // 'water' (0.69 cP), 'olive_oil' (40 cP), 'lipid' (90 cP)
-    this.diffTempC = 37.0; // °C
+    // Sync initial hydrodynamic radius exactly with main Solute A (unrounded so D_mem matches to last digit)
+    const defaultRh = this.mainPhysics
+      ? this.mainPhysics.computeHydrodynamicRadius(this.mainPhysics.params.soluteA)
+      : 0.43;
+    this.diffRadiusNm = defaultRh;
+    this.diffMedium = 'water';
+    this.diffTempC = this.mainPhysics ? this.mainPhysics.params.tempC : 37.0;
 
-    // Pulse / Drop Mode tracking
     this.pulseMode = false;
     this.pulseStartTime = 0;
     this.pulseElapsedSec = 0;
+
+    const sliderRadius = document.getElementById('minisim-diff-radius');
+    const badgeRadius = document.getElementById('minisim-diff-radius-val');
+    if (sliderRadius) sliderRadius.value = this.diffRadiusNm.toFixed(2);
+    if (badgeRadius) badgeRadius.textContent = `${this.diffRadiusNm.toFixed(2)} nm`;
 
     this.resetDiffusionParticles(false);
     this.bindDiffusionControls();
   }
 
   computeDcm2s() {
-    // Unified with main PhysicsEngine so numbers match between synthesis card and main sidebar
     if (this.mainPhysics) {
-      const dummySpec = Object.assign({}, this.mainPhysics.params.soluteA, {
+      const dummySpec = {
+        ...this.mainPhysics.params.soluteA,
         radiusNm: this.diffRadiusNm,
         manualRadiusOverride: true
-      });
+      };
       const { dWaterCm2s, dMemCm2s } = this.mainPhysics.computePhysicalDiffusivities(dummySpec, this.diffTempC);
       if (this.diffMedium === 'water') return dWaterCm2s;
-      if (this.diffMedium === 'olive_oil') return dWaterCm2s * 0.018;
+      if (this.diffMedium === 'olive_oil') return dWaterCm2s * (0.69 / 40.0); // Stokes-Einstein viscosity ratio
       return dMemCm2s;
     }
 
@@ -334,6 +351,7 @@ class MiniSimulators {
 
     this.pulseStartTime = performance.now();
     this.pulseElapsedSec = 0;
+    this.drawDiffusionSim();
   }
 
   bindDiffusionControls() {
@@ -389,7 +407,7 @@ class MiniSimulators {
     if (btnPlay) {
       btnPlay.addEventListener('click', () => {
         this.diffRunning = !this.diffRunning;
-        btnPlay.textContent = this.diffRunning ? '⏸ Pause' : '▶ Play';
+        btnPlay.textContent = this.diffRunning ? this.t('btn_pause') : this.t('btn_play');
       });
     }
 
@@ -406,24 +424,24 @@ class MiniSimulators {
     }
 
     if (badgeEta) {
-      if (this.diffMedium === 'water') badgeEta.textContent = 'Water (η = 0.69 cP — low viscosity, rapid diffusion)';
-      else if (this.diffMedium === 'olive_oil') badgeEta.textContent = 'Olive oil (η = 40 cP — intermediate viscosity)';
-      else badgeEta.textContent = 'Lipid core (η = 90 cP — high viscosity, hindered diffusion)';
+      if (this.diffMedium === 'water') badgeEta.textContent = this.t('minisim2_hint_water');
+      else if (this.diffMedium === 'olive_oil') badgeEta.textContent = this.t('minisim2_hint_oil');
+      else badgeEta.textContent = this.t('minisim2_hint_lipid');
     }
   }
 
   updateDiffusionPhysics() {
     if (!this.diffRunning) return;
 
-    const baseVisualStep = (this.diffMedium === 'water') ? 2.2 : (this.diffMedium === 'olive_oil' ? 0.75 : 0.40);
-    const radiusFactor = Math.sqrt(0.45 / Math.max(0.1, this.diffRadiusNm));
+    const baseVisualStep = (this.diffMedium === 'water') ? 2.2 : (this.diffMedium === 'olive_oil' ? 0.75 : 0.35);
+    const radiusFactor = Math.sqrt(0.43 / Math.max(0.1, this.diffRadiusNm));
     const tempFactor = Math.sqrt((this.diffTempC + 273.15) / 310.15);
     const stepSize = baseVisualStep * radiusFactor * tempFactor;
 
     const w = this.diffW;
     const h = this.diffH;
 
-    for (let p of this.diffParticles) {
+    for (const p of this.diffParticles) {
       const u1 = Math.max(1e-7, Math.random());
       const u2 = Math.random();
       const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
@@ -432,10 +450,10 @@ class MiniSimulators {
       p.x += z0 * stepSize;
       p.y += z1 * stepSize;
 
-      if (p.x < p.radius) { p.x = p.radius; }
-      if (p.x > w - p.radius) { p.x = w - p.radius; }
-      if (p.y < p.radius) { p.y = p.radius; }
-      if (p.y > h - p.radius) { p.y = h - p.radius; }
+      if (p.x < p.radius) p.x = p.radius;
+      if (p.x > w - p.radius) p.x = w - p.radius;
+      if (p.y < p.radius) p.y = p.radius;
+      if (p.y > h - p.radius) p.y = h - p.radius;
     }
 
     if (this.pulseMode) {
@@ -452,11 +470,11 @@ class MiniSimulators {
 
     ctx.clearRect(0, 0, w, h);
 
-    let bgFill = isLight ? 'rgba(241, 245, 249, 0.7)' : 'rgba(15, 23, 42, 0.5)';
+    let bgFill = isLight ? 'rgba(241, 245, 249, 0.85)' : 'rgba(15, 23, 42, 0.5)';
     if (this.diffMedium === 'olive_oil') {
-      bgFill = isLight ? 'rgba(254, 240, 138, 0.25)' : 'rgba(113, 63, 18, 0.25)';
+      bgFill = isLight ? 'rgba(254, 240, 138, 0.35)' : 'rgba(113, 63, 18, 0.25)';
     } else if (this.diffMedium === 'lipid') {
-      bgFill = isLight ? 'rgba(253, 230, 138, 0.35)' : 'rgba(120, 53, 15, 0.35)';
+      bgFill = isLight ? 'rgba(253, 230, 138, 0.45)' : 'rgba(120, 53, 15, 0.35)';
     }
     ctx.fillStyle = bgFill;
     ctx.fillRect(0, 0, w, h);
@@ -465,10 +483,10 @@ class MiniSimulators {
       const centerX = w / 2;
       const centerY = h / 2;
       const t = this.pulseElapsedSec;
-      const visualRms = Math.min(w * 0.48, 12 + Math.sqrt(Math.max(0, t)) * 28 * (this.diffMedium === 'water' ? 2.5 : 0.8));
+      const visualRms = Math.min(w * 0.48, 12 + Math.sqrt(Math.max(0, t)) * 28 * (this.diffMedium === 'water' ? 2.5 : (this.diffMedium === 'olive_oil' ? 1.1 : 0.65)));
 
       ctx.save();
-      ctx.strokeStyle = isLight ? 'rgba(13, 148, 136, 0.8)' : 'rgba(45, 212, 191, 0.8)';
+      ctx.strokeStyle = isLight ? 'rgba(13, 148, 136, 0.85)' : 'rgba(45, 212, 191, 0.85)';
       ctx.lineWidth = 1.8;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -476,15 +494,14 @@ class MiniSimulators {
       ctx.stroke();
 
       ctx.font = '500 10px JetBrains Mono, monospace';
-      ctx.fillStyle = isLight ? '#0d9488' : '#2dd4bf';
+      ctx.fillStyle = isLight ? '#0f766e' : '#2dd4bf';
       ctx.textAlign = 'center';
-      ctx.fillText(`\u27E8r\u00B2\u27E9\u00BD = \u221A(4Dt) [t = ${t.toFixed(1)}s]`, centerX, centerY - visualRms - 5);
+      ctx.fillText(`⟨r²⟩½ = √(4Dt) [t = ${t.toFixed(1)}s]`, centerX, Math.max(14, centerY - visualRms - 5));
       ctx.restore();
     }
 
-    const pColor = isLight ? '#0284c7' : '#38bdf8';
-    ctx.fillStyle = pColor;
-    for (let p of this.diffParticles) {
+    ctx.fillStyle = isLight ? '#0284c7' : '#38bdf8';
+    for (const p of this.diffParticles) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fill();
@@ -507,19 +524,19 @@ class MiniSimulators {
 
   updateSynthesisUI() {
     const K = this.targetK;
-    let D_mem = 1.48e-10;
+    let D_mem = 3.84e-10;
     if (this.mainPhysics) {
-      const dummySpec = Object.assign({}, this.mainPhysics.params.soluteA, {
+      const dummySpec = {
+        ...this.mainPhysics.params.soluteA,
         partitionK: K,
         radiusNm: this.diffRadiusNm,
         manualRadiusOverride: true
-      });
+      };
       D_mem = this.mainPhysics.computePhysicalDiffusivities(dummySpec, this.diffTempC).dMemCm2s;
     }
 
     const d_nm = (this.mainPhysics && this.mainPhysics.params.thicknessNm) || 3.9;
     const d_cm = d_nm * 1e-7;
-
     const P = (K * D_mem) / Math.max(1e-8, d_cm);
     const lagTau = (d_cm * d_cm) / (6 * Math.max(1e-18, D_mem));
 
@@ -532,7 +549,7 @@ class MiniSimulators {
     setTxt('synth-val-d', `${D_mem.toExponential(2)} cm²/s`);
     setTxt('synth-val-thick', `${d_nm.toFixed(1)} nm`);
     setTxt('synth-val-p', `${P.toExponential(2)} cm/s`);
-    setTxt('synth-val-tau', lagTau < 1 ? `${(lagTau * 1000).toFixed(1)} ms` : (lagTau < 60 ? `${lagTau.toFixed(1)} s` : `${(lagTau / 60).toFixed(1)} min`));
+    setTxt('synth-val-tau', this.mainPhysics ? this.mainPhysics.formatLagTime(lagTau) : `${(lagTau * 1000).toFixed(2)} ms`);
   }
 
   applyToMainSimulator() {
@@ -543,11 +560,15 @@ class MiniSimulators {
     this.mainPhysics.params.soluteA.manualRadiusOverride = true;
     this.mainPhysics.params.tempC = this.diffTempC;
 
+    // Mass-conserving update when transferring K into active 2D simulation
     this.mainPhysics.rebuildDiffusionMap();
-    this.mainPhysics.updateConcentrationFromPotential();
+    this.mainPhysics.updatePotentialFromConcentration();
+
     if (this.mainControls) {
       this.mainControls.syncSlidersFromPhysics();
-      this.mainControls.updateMetricsUI();
+    }
+    if (this.onStateChange) {
+      this.onStateChange();
     }
 
     const canvasWrap = document.querySelector('.canvas-wrapper');
@@ -557,9 +578,10 @@ class MiniSimulators {
   }
 
   step() {
+    if (!this.isVisible) return;
+    this._domTick++;
     this.updatePartitionPhysics();
-    this.drawPartitionSim();
-
+    this.drawPartitionSim(false);
     this.updateDiffusionPhysics();
     this.drawDiffusionSim();
   }

@@ -1,15 +1,33 @@
 cff-version: 1.2.0
 message: "If you use this software in your research or teaching, please cite it as below."
 title: "2D-Permeability-Simulator: An Interactive Web-Based Simulator for Membrane Permeability, Dual-Solute Diffusion, and Crystallization Kinetics"
-version: 1.2.0
-date-released: 2026-09-07
-url: "https://karelberka.github.io/2D-permeability-simulator/"
-repository-code: "https://github.com/KarelBerka/2D-permeability-simulator"
+version: 1.3.0
+date-released: 2026-12-15
+url: "https://chemdatalab.github.io/2D-permeability-simulator/"
+repository-code: "https://github.com/chemdatalab/2D-permeability-simulator"
 license: MIT
 authors:
+  - family-names: Storchmannová
+    given-names: Kateřina
+    orcid: "https://orcid.org/0000-0003-0285-6948"
+    affiliation: "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic"
+  - family-names: Yurenko
+    given-names: Yevgen
+    orcid: "https://orcid.org/0009-0003-9252-4791"
+    affiliation: "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic"
+  - family-names: Bazgier
+    given-names: Václav
+    orcid: "https://orcid.org/0000-0003-3393-3010"
+    affiliation: "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic"
+  - family-names: Lněnička
+    given-names: Jindřich
+    email: jindrich.lnenicka@upol.cz
+    orcid: "https://orcid.org/0009-0002-1411-727X"
+    affiliation: "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic"
   - family-names: Berka
     given-names: Karel
-    orcid: "https://orcid.org/0000-0001-7004-9842"
+    email: karel.berka@upol.cz
+    orcid: "https://orcid.org/0000-0001-9472-2589"
     affiliation: "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic"
 keywords:
   - membrane permeability
