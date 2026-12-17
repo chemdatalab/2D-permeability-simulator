@@ -13,7 +13,7 @@ An interactive, high-performance web application for visualizing and simulating 
 ## 🔬 Overview & Theoretical Principles
 
 The **2D Membrane Permeability & Diffusion Simulator** provides a quantitative visual environment to simulate solute transport across biological lipid bilayer membranes based on:
-- **Coupled Dual-Solute Fickian Diffusion** with chemical potential jump conditions.
+- **Coupled Dual-Solute Fickian Diffusion** using partition-scaled concentration $u = C/K$ (linked to chemical potential $\mu = \mu^\circ_{\text{wat}} + RT \ln u$).
 - **Flory-Huggins Cross-Solute Interactions ($\chi_{AB}$)** modeling competitive steric crowding or co-transport.
 - **Concentration Dependence & Solubility Limits ($C_{\text{sat}}$)** with nucleation, precipitation kinetics, and dissolution.
 - **Membrane Surface Fouling & Cake Resistance** caused by solid crystal deposition.
@@ -23,8 +23,8 @@ The **2D Membrane Permeability & Diffusion Simulator** provides a quantitative v
 
 ## 📐 Mathematical & Physical Formulation
 
-### 1. Fick's 2nd Law & Chemical Potential Formulation
-Mass transport across phase boundaries with step-function partition coefficients $K$ is modeled on a physical finite-volume grid ($\Delta x = d / N_{\text{mem}}$) using continuous chemical potential $u(x,y,t)$:
+### 1. Fick's 2nd Law & Partition-Scaled Concentration Formulation
+Mass transport across phase boundaries with step-function partition coefficients $K$ is modeled on a physical finite-volume grid ($\Delta x = d / N_{\text{mem}}$) using the continuous partition-scaled concentration (aqueous-equivalent activity) $u(x,y,t)$, monotonically related to chemical potential by $\mu = \mu^\circ_{\text{wat}} + RT \ln u$:
 
 $$K(x,y) \frac{\partial u(x,y,t)}{\partial t} = \frac{\partial C_{\text{free}}(x,y,t)}{\partial t} = \nabla \cdot \left( \hat{D}(x,y) \, \nabla u(x,y,t) \right), \qquad \hat{D}(x,y) = K(x,y) \cdot D(x,y)$$
 
@@ -32,7 +32,7 @@ where $u(x,y,t)$ relates to free dissolved solute concentration $C_{\text{free}}
 
 $$u(x,y,t) = \begin{cases} C_{\text{free}}(x,y,t) & \text{in aqueous reservoirs } (K = 1,\; \hat{D} = D_{\text{wat}}) \\ \frac{C_{\text{free}}(x,y,t)}{K} & \text{inside hydrophobic lipid core } (\hat{D} = K \cdot D_{\text{mem}}) \end{cases}$$
 
-Writing the diffusive mobility explicitly as $\hat{D}_{\text{mem}} = K \cdot D_{\text{mem}}$ guarantees both Overton's steady-state flux scaling ($J = -\hat{D}_{\text{mem}} \nabla u = -\frac{K D_{\text{mem}}}{d} \Delta C$) and Crank's $K$-independent transient dynamics inside the membrane ($\partial u / \partial t = D_{\text{mem}} \nabla^2 u \implies \tau_{\text{lag}} = d^2 / [6 D_{\text{mem}}]$). The PDE is integrated via an unconditionally stable, strictly mass-conserving implicit tridiagonal alternating-direction (ADI) finite-volume solver with a fixed physical time step completely decoupled from the animation playback rate (`10 µs/s` – `100 ms/s`). At thermodynamic equilibrium across the lipid-water interface ($u_{\text{water}} = u_{\text{membrane}}$), Overton's partition jump condition holds:
+Writing the diffusive mobility explicitly as $\hat{D}_{\text{mem}} = K \cdot D_{\text{mem}}$ guarantees both Overton's steady-state flux scaling ($J = -\hat{D}_{\text{mem}} \nabla u = -\frac{K D_{\text{mem}}}{d} \Delta C$) and Crank's $K$-independent transient dynamics inside the membrane ($\partial u / \partial t = D_{\text{mem}} \nabla^2 u \implies \tau_{\text{lag}} = d^2 / [6 D_{\text{mem}}]$ for constant donor, zero-concentration sink receiver, and initially empty homogeneous membrane). The PDE is integrated via an unconditionally stable, strictly mass-conserving implicit tridiagonal alternating-direction (ADI) finite-volume solver with a fixed physical time step (automatically refined when a fast 2D aqueous pore is active) completely decoupled from the animation playback rate (`10 µs/s` – `100 ms/s`). At thermodynamic equilibrium across the lipid-water interface ($\mu_{\text{water}} = \mu_{\text{membrane}} \iff u_{\text{water}} = u_{\text{membrane}}$), Overton's partition jump condition holds:
 
 $$C_{\text{membrane}} = K \cdot C_{\text{water}}$$
 
@@ -44,7 +44,7 @@ Mutual interactions between Solute A and Solute B in concentrated mixtures are c
   $$D_{A,\text{eff}} = \frac{D_A}{1 + 0.45 \, \chi_{AB} \, C_B}$$
 - **Co-Transport / Attraction ($\chi_{AB} < 0$):** Facilitated mobility via permeation enhancers or co-solvents:
   $$D_{A,\text{eff}} = D_A \left(1 + 0.45 \, |\chi_{AB}| \, \min(3, C_B)\right)$$
-- **Cross-Potential Drift:** Coupled pairwise flux additionally includes a saturated cross-gradient term $-0.08 \, \chi_{AB} \frac{\bar{C}}{\bar{C} + 0.25} \nabla u_{\text{other}}$ while strictly conserving mass for each solute.
+- **Cross-Interaction Drift:** Coupled finite-volume flux additionally includes a saturated Flory–Huggins-inspired cross-gradient contribution $\mathbf{J}_A^{\text{cross}} = -\hat{D}_A \left(+0.08 \, \chi_{AB} \frac{\bar{C}_A}{\bar{C}_A + 0.25} K_B \nabla u_B\right)$, so repulsive $\chi_{AB} > 0$ drives Solute A away from high-concentration regions of Solute B while attractive $\chi_{AB} < 0$ draws them together, strictly conserving total mass for each solute.
 
 ---
 
@@ -59,7 +59,7 @@ When total local concentration exceeds aqueous solubility limit ($C_{\text{free}
 
 $$\frac{\partial C_{\text{precip}}}{\partial t} = k_{\text{cryst}} \cdot \max\left(0, \frac{C_{\text{free}} - C_{\text{sat}}}{C_{\text{sat}}}\right) - k_{\text{dissol}} \cdot C_{\text{precip}}$$
 
-- **Free Monomer Activity:** Only dissolved $C_{\text{free}} \le C_{\text{sat}}$ drives chemical potential $u$ and partitions into the lipid bilayer.
+- **Free Monomer Activity:** Only dissolved $C_{\text{free}} \le C_{\text{sat}}$ drives scaled concentration $u$ and partitions into the lipid bilayer.
 - **Saturation Flux Plateau:** Flux plateaus at high concentration rather than increasing indefinitely.
 - **Membrane Surface Fouling / Cake Layer:** Precipitated crystals depositing at the donor-membrane boundary ($x = x_{\text{memStart}}$) form a physical cake layer that increases barrier diffusion resistance:
   $$D_{\text{eff}}(x, y) = \frac{D_{\text{base}}(x, y)}{1 + r_{\text{cake}} \cdot (C_{\text{precip}, A} + C_{\text{precip}, B})}$$
@@ -101,7 +101,7 @@ $$D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \t
 
 - **Effective Permeability ($P_{\text{eff}}$)**:
   $$P_{\text{eff}} = \frac{K \cdot D_{\text{mem}}}{d \cdot (1 + r_{\text{cake}} \cdot C_{\text{precip}})} \quad [\text{cm/s}]$$
-- **Theoretical Physical Lag Time ($\tau_{\text{lag}}$)**:
+- **Theoretical Physical Lag Time ($\tau_{\text{lag}}$, constant donor / zero-sink receiver / initially solute-free homogeneous membrane)**:
   $$\tau_{\text{lag}} = \frac{d^2}{6 \, D_{\text{mem}}} \cdot (1 + r_{\text{cake}} \cdot C_{\text{precip}})$$
 
 ---
@@ -130,8 +130,8 @@ The finite-volume tridiagonal ADI solver is quantitatively validated against exa
 - **Orthogonal Visualizers**:
   - *Heatmap / Bilayer (Micro) View*: Independently switchable from solute display (`Both A+B`, `Solute A`, `Solute B`), with dynamic numeric color-bar legend and animated lipid bilayers.
 - **Dynamic HiDPI 1D & Time-Series Charts**:
-  - *1D Spatial Profile*: Real-time toggle between concentration $C(x)$ (showing free monomers, shaded precipitates, and $C_{\text{sat}}$ lines) and continuous chemical potential $u(x) = C/K$, with Linear and $\log_{10}$ Y-axis scaling.
-  - *Receiver Accumulation $C_{\text{rec}}(t)$ / Instantaneous Flux $J(t)$*: Full-history receiver accumulation and derivative flux curves on the true physical bilayer clock (`µs / ms / s`), with a 1-click **`Analytical Ref`** toggle overlaying the exact Crank–Overton closed-box solution and $\tau_{\text{lag}}$ marker, plus clean single-schema CSV exports.
+  - *1D Spatial Profile*: Real-time toggle between concentration $C(x)$ (showing free monomers, shaded precipitates, and $C_{\text{sat}}$ lines) and continuous partition-scaled concentration $u(x) = C/K$, with Linear and $\log_{10}$ Y-axis scaling.
+  - *Receiver Accumulation $C_{\text{rec}}(t)$ / Instantaneous Flux $J(t)$*: Full-history receiver accumulation and derivative flux curves on the true physical bilayer clock (`µs / ms / s`), with a 1-click **`Analytical Ref`** toggle overlaying the exact 1D Crank–Overton closed-box solution and $\tau_{\text{lag}}$ marker for homogeneous bilayers, plus clean single-schema CSV exports.
 - **Comparative Metrics Table**: Side-by-side comparison of $D_{\text{wat}}$, $D_{\text{mem}}$, $P_{\text{eff}}$, $\log_{10} K$, $\log_{10} P_{\text{eff}}$, $C_{\text{sat}}$, % Precipitated, and microscopic bilayer lag time $\tau_{\text{lag}}$, with contextual `(i)` parameter help popovers.
 
 ---
@@ -180,7 +180,7 @@ The simulator is designed for immediate classroom adoption (60–90 minute lectu
 │   ├── STUDENT_LAB_WORKSHEET.md    # Guided student inquiry worksheet (BCS case studies)
 │   └── INSTRUCTOR_TEACHING_GUIDE.md# Solution key, pedagogy guide & grading rubric
 ├── tests/
-│   └── physics.test.js             # Automated Node.js test suite (node:test, 16/16 suites passing)
+│   └── physics.test.js             # Automated Node.js test suite (node:test, 18/18 suites passing)
 ├── package.json                    # Node.js metadata, npm test & syntax check scripts
 ├── CITATION.cff                    # Citation metadata for academic tracking
 ├── CONTRIBUTING.md                 # Contribution guidelines
@@ -249,7 +249,7 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 
 ## 🔬 Acknowledgments
 
-> This work was supported by the Czech Science Foundation (GAČR, grant no. 24-11986S), the Ministry of Education, Youth and Sports of the Czech Republic through the ELIXIR-CZ research infrastructure (LM2023055), the Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, and in part by Google through complimentary access to [Google Antigravity](https://antigravity.google/) Ultra to accelerate scientific and educational software workflows. The codebase, physical equations, and educational materials were independently cross-checked with Claude Opus 5.0 and verified by the authors.
+> This work was supported by the Czech Science Foundation (GAČR, grant no. 24-11986S), the Ministry of Education, Youth and Sports of the Czech Republic through the ELIXIR-CZ research infrastructure (LM2023055), Palacký University Olomouc Project IGA_PrF_2026_002, the Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, and in part by Google through complimentary access to [Google Antigravity](https://antigravity.google/) Ultra to accelerate scientific and educational software workflows. The codebase, physical equations, and educational materials were independently cross-checked with Claude Opus 5.0 and verified by the authors.
 
 ---
 

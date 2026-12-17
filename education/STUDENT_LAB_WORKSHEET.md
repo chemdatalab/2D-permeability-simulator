@@ -9,7 +9,7 @@
 ## 🎯 Learning Objectives
 By completing this virtual laboratory activity, you will be able to:
 1. Distinguish between thermodynamic affinity ($K$) and kinetic mobility ($D$) in transcellular drug transport.
-2. Explain how continuous chemical potential reconciles phase-boundary concentration jumps without violating mass conservation.
+2. Explain how continuity of chemical potential ($\mu = \mu^\circ_{\text{wat}} + RT \ln u$) and partition-scaled concentration ($u = C/K$) reconciles phase-boundary concentration jumps without violating mass conservation.
 3. Investigate how molecular size, geometry (Perrin shape factor), temperature, and membrane fluidity affect permeation lag time ($\tau_{\text{lag}}$).
 4. Evaluate why supersaturated drug formulations (BCS Class II) deviate from ideal linear Fickian flux and suffer from membrane surface fouling (*cake layer resistance*).
 5. Analyze multi-solute interactions ($\chi_{AB}$) modeling drug-excipient or drug-enhancer co-transport.
@@ -61,7 +61,7 @@ Return to the top **2D Simulation Canvas**.
 - **Q2.1 (The Concentration Jump Paradox):** In the 1D $C(x)$ chart, Solute A (Blue, solid line, Ibuprofen, $K = 3.05$) exhibits a steep concentration peak inside the membrane, whereas Solute B (Red, dashed line, Caffeine, $K = 0.15$) exhibits a deep concentration dip. When you toggle to **Plot: u(x) = C/K**, what happens to the jump? Does the jump in $C(x)$ violate Fick’s law?
   > *Your Explanation:*
 
-- **Q2.2 (Membrane Fluidity & Lag Time):** Switch **Scenario** to **Lab 2b: Rigid DPPC Gel & Lag Time** (or change **Lipid Composition** from **POPC** to **DPPC Bilayer**). Record the values from the metrics table (note: $\tau_{\text{lag}}$ is the microscopic transit time across a single 4–5 nm bilayer):
+- **Q2.2 (Membrane Fluidity & Lag Time):** Switch **Scenario** to **Lab 2b: Rigid DPPC Gel & Lag Time** (or change **Lipid Composition** from **POPC** to **DPPC Bilayer**). Record the values from the metrics table (note: Crank's $\tau_{\text{lag}} = d^2 / [6 D_{\text{mem}}]$ is the microscopic transit time across a single initially empty 4–5 nm homogeneous bilayer between constant donor and zero-sink receiver):
 
 | Lipid Phase | Lipid Order $S$ | Membrane Fluidity $\eta$ | Permeability $P_{\text{eff}}$ ($\text{cm/s}$) | Bilayer Lag Time $\tau_{\text{lag}}$ |
 | :--- | :--- | :--- | :--- | :--- |

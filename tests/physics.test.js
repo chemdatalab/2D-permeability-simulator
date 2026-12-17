@@ -383,3 +383,97 @@ test('16. Playback speed invariance across all 5 rates (10 us/s to 100 ms/s) wit
     }
   }
 });
+
+test('17. 2D aqueous channel mode resolves pore equilibration (< 1% dt convergence) and captures 2D overshoot', () => {
+  const simAuto = new PhysicsEngine(120, 40);
+  simAuto.applyScenario('transmembrane_channel');
+  simAuto.params.regime = 'infinite_dilution';
+  simAuto.params.interactAB = 0.0;
+  simAuto.resetFields();
+
+  assert.ok(simAuto.fixedDt <= 5e-8, `Expected fine pore fixedDt <= 50 ns, got ${simAuto.fixedDt}`);
+
+  const simFine = new PhysicsEngine(120, 40);
+  simFine.applyScenario('transmembrane_channel');
+  simFine.params.regime = 'infinite_dilution';
+  simFine.params.interactAB = 0.0;
+  simFine.resetFields();
+
+  const dtAuto = simAuto.fixedDt;
+  const dtFine = dtAuto / 4.0;
+  const targetT = 6e-6; // 6 us: past rapid 2D pore equilibration, capturing lipophilic overshoot
+
+  while (simAuto.time + 0.5 * dtAuto < targetT) simAuto.stepFixed(dtAuto, true);
+  while (simFine.time + 0.5 * dtFine < targetT) simFine.stepFixed(dtFine, true);
+
+  const fhAuto = simAuto.fluxHistory[simAuto.fluxHistory.length - 1];
+  const fhFine = simFine.fluxHistory[simFine.fluxHistory.length - 1];
+
+  const errA = Math.abs(fhAuto.concA - fhFine.concA) / fhFine.concA * 100;
+  const errB = Math.abs(fhAuto.concB - fhFine.concB) / fhFine.concB * 100;
+
+  assert.ok(errA < 1.0, `Channel mode Solute A dt-convergence error ${errA.toFixed(2)}% exceeds 1%`);
+  assert.ok(errB < 1.0, `Channel mode Solute B dt-convergence error ${errB.toFixed(2)}% exceeds 1%`);
+
+  // Verify authentic two-timescale 2D overshoot: rapid aqueous equilibration exceeds final membrane-loaded C_eq
+  const anaEq = simAuto.getAnalyticalReceiverAt('A', 1.0).cEq;
+  assert.ok(fhAuto.concA > anaEq * 1.05, `Expected 2D pore overshoot (${fhAuto.concA}) above equilibrium C_eq (${anaEq})`);
+});
+
+test('18. Cross-solute interaction sign: chi > 0 repels A from high B, chi < 0 attracts A toward high B, conserving mass', () => {
+  const runLocalizedB = (chi) => {
+    const s = new PhysicsEngine(60, 10);
+    s.params.regime = 'infinite_dilution';
+    s.params.interactAB = chi;
+    s.params.soluteA.partitionK = 1.0;
+    s.params.soluteB.partitionK = 1.0;
+    s.resetFields();
+
+    for (let y = 0; y < s.ny; y++) {
+      for (let x = 0; x < s.nx; x++) {
+        const idx = y * s.nx + x;
+        s.C_A[idx] = 1.0;
+        s.u_A[idx] = 1.0;
+        s.C_B[idx] = x >= s.nx / 2 ? 3.0 : 0.0;
+        s.u_B[idx] = s.C_B[idx];
+      }
+    }
+    s.rebuildDiffusionMap();
+    const massBefore = totalMass(s.C_A);
+    for (let k = 0; k < 5; k++) s.stepFixed(s.fixedDt);
+    const massAfter = totalMass(s.C_A);
+    const massErr = Math.abs(massAfter - massBefore) / massBefore * 100;
+
+    let leftSum = 0, rightSum = 0;
+    for (let x = 0; x < s.nx / 2; x++) leftSum += s.C_A[5 * s.nx + x];
+    for (let x = s.nx / 2; x < s.nx; x++) rightSum += s.C_A[5 * s.nx + x];
+    return { leftAvg: leftSum / (s.nx / 2), rightAvg: rightSum / (s.nx / 2), massErr };
+  };
+
+  const rep = runLocalizedB(1.0);
+  assert.ok(rep.leftAvg > rep.rightAvg, `Positive chi must drive A away from high B (left=${rep.leftAvg}, right=${rep.rightAvg})`);
+  assert.ok(rep.massErr < 0.001, `Mass diverged by ${rep.massErr}% for chi=+1`);
+
+  const att = runLocalizedB(-1.0);
+  assert.ok(att.rightAvg > att.leftAvg, `Negative chi must drive A toward high B (left=${att.leftAvg}, right=${att.rightAvg})`);
+  assert.ok(att.massErr < 0.001, `Mass diverged by ${att.massErr}% for chi=-1`);
+
+  // Also verify classroom Lab 4a (crowding) < Independent < Lab 4b (co-transport) ordering
+  const measureLab = (scenarioId) => {
+    const s = new PhysicsEngine(160, 10);
+    s.applyScenario(scenarioId);
+    if (scenarioId === 'lab_popc_dilute') {
+      s.params.soluteA.initialConc = 2.0;
+      s.params.soluteB.initialConc = 2.0;
+      s.resetFields();
+    }
+    s.advanceTo(2e-4);
+    return s.fluxHistory[s.fluxHistory.length - 1].concA;
+  };
+
+  const cCrowd = measureLab('lab_crowding');
+  const cIndep = measureLab('lab_popc_dilute');
+  const cCotrans = measureLab('lab_cotransport');
+  assert.ok(cCrowd < cIndep && cIndep < cCotrans, `Expected Lab4a (${cCrowd}) < Indep (${cIndep}) < Lab4b (${cCotrans})`);
+});
+

@@ -1,6 +1,6 @@
 {
   "name": "2d-permeability-simulator",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "description": "Interactive web-based 2D membrane permeability, dual-solute diffusion, and crystallization kinetics simulator for biophysics and biopharmaceutics education.",

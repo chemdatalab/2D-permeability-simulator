@@ -42,7 +42,7 @@ export const TRANSLATIONS = {
     // Scenario Hint Banner
     scenario_goal_prefix: 'Observe:',
     hint_default: 'Compare lipophilic Solute A (Ibuprofen, K = 3.05) and hydrophilic Solute B (Caffeine, K = 0.15) with crystallization enabled.',
-    hint_lab_popc_dilute: 'Toggle 1D chart between C(x) and u(x) = C/K to see how continuous chemical potential resolves the concentration jump at the membrane interface.',
+    hint_lab_popc_dilute: 'Toggle 1D chart between C(x) and scaled concentration u(x) = C/K to see how continuity of u (and μ = μ° + RT ln u) resolves the interface concentration jump.',
     hint_lab_dppc_gel: 'Notice how ordered gel packing (S = 0.90, η = 0.15, d = 4.8 nm) drops D_mem and lengthens the permeation lag time τ_lag compared to fluid POPC.',
     hint_lab_bcs2_cryst: 'Watch supersaturated Solute A (C₀ = 3.0 mM > C_sat = 1.0 mM) crystallize, form a membrane cake layer, and flatten receiver accumulation ("spring & parachute").',
     hint_lab_crowding: 'Positive χ_AB = +0.80 simulates competitive steric crowding: high Solute B concentration slows Solute A mobility across the interface.',
@@ -92,7 +92,7 @@ export const TRANSLATIONS = {
     chart_profile_title: '1D Spatial Profile',
     chart_profile_sub_cryst: 'Solid/dashed: free monomer | Shaded: precipitate crystals',
     chart_profile_sub_dilute: 'Solid: Solute A | Dashed: Solute B (ideal infinite dilution)',
-    chart_profile_sub_u: 'Continuous chemical potential u(x) = C(x) / K across phase boundary',
+    chart_profile_sub_u: 'Continuous partition-scaled concentration u(x) = C(x) / K (linked to μ = μ° + RT ln u)',
     chart_btn_plot_c: 'Plot: C(x)',
     chart_btn_plot_u: 'Plot: u(x) = C/K',
     chart_btn_scale_auto: 'Linear Y',
@@ -105,6 +105,7 @@ export const TRANSLATIONS = {
     chart_btn_mode_flux: 'Show: C_rec(t)',
     chart_btn_analytical: 'Analytical Ref',
     chart_analytical_legend: 'Analytical',
+    chart_analytical_pore_note: '1D Analytical Ref: homogeneous bilayer only (2D pore active)',
     chart_donor_lbl: 'DONOR',
     chart_membrane_lbl: 'MEMBRANE',
     chart_receiver_lbl: 'RECEIVER',
@@ -126,7 +127,7 @@ export const TRANSLATIONS = {
     m_csat: 'Solubility Limit (C_sat)',
     m_precip: 'Precipitated Fraction',
     m_lag: 'Bilayer Lag Time (τ_lag)',
-    metrics_timescale_note: 'Unified physical bilayer timescale: τ_lag = d² / (6 D_mem) directly matches the breakthrough onset on the C_rec(t) chart.',
+    metrics_timescale_note: 'Physical bilayer clock: τ_lag = d² / (6 D_mem) (constant donor, sink receiver, initially empty membrane) aligns with C_rec(t).',
 
     // Sidebar Controls
     sidebar_title: 'Simulation Parameters',
@@ -257,7 +258,7 @@ export const TRANSLATIONS = {
     // Scenario Hint Banner
     scenario_goal_prefix: 'Sledujte:',
     hint_default: 'Porovnejte lipofilní látku A (Ibuprofen, K = 3,05) a hydrofilní látku B (Kofein, K = 0,15) v režimu s krystalizací.',
-    hint_lab_popc_dilute: 'Přepněte 1D graf mezi C(x) a u(x) = C/K a ověřte, jak spojitý chemický potenciál vysvětluje koncentrační skok na rozhraní membrány.',
+    hint_lab_popc_dilute: 'Přepněte 1D graf mezi C(x) a škálovanou koncentrací u(x) = C/K a ověřte, jak spojitost u (a chemického potenciálu μ = μ° + RT ln u) vysvětluje skok na rozhraní.',
     hint_lab_dppc_gel: 'Všimněte si, jak uspořádaná gelová fáze (S = 0,90, η = 0,15, d = 4,8 nm) sníží D_mem a výrazně prodlouží lag time τ_lag oproti tekuté POPC.',
     hint_lab_bcs2_cryst: 'Sledujte, jak přesycená látka A (C₀ = 3,0 mM > C_sat = 1,0 mM) krystalizuje, vytváří povrchový cake layer a zplošťuje akumulaci v receptoru.',
     hint_lab_crowding: 'Kladné χ_AB = +0,80 modeluje sterické stěsnání: vysoká koncentrace látky B zpomaluje difuzi látky A přes rozhraní.',
@@ -307,7 +308,7 @@ export const TRANSLATIONS = {
     chart_profile_title: '1D prostorový profil',
     chart_profile_sub_cryst: 'Čára: volný monomer | Vyplněno: krystalická sraženina',
     chart_profile_sub_dilute: 'Plná: Látka A | Čárkovaná: Látka B (ideální nekonečné zředění)',
-    chart_profile_sub_u: 'Spojitý chemický potenciál u(x) = C(x) / K napříč rozhraním',
+    chart_profile_sub_u: 'Spojitá škálovaná koncentrace u(x) = C(x) / K (vazba na μ = μ° + RT ln u)',
     chart_btn_plot_c: 'Graf: C(x)',
     chart_btn_plot_u: 'Graf: u(x) = C/K',
     chart_btn_scale_auto: 'Lineární Y',
@@ -320,6 +321,7 @@ export const TRANSLATIONS = {
     chart_btn_mode_flux: 'Zobrazit: C_rec(t)',
     chart_btn_analytical: 'Analytika',
     chart_analytical_legend: 'Analytika',
+    chart_analytical_pore_note: '1D Analytika: jen pro homogenní membránu (aktivní 2D pór)',
     chart_donor_lbl: 'DONOR',
     chart_membrane_lbl: 'MEMBRÁNA',
     chart_receiver_lbl: 'RECEPTOR',
@@ -341,7 +343,7 @@ export const TRANSLATIONS = {
     m_csat: 'Mez rozpustnosti (C_sat)',
     m_precip: 'Podíl sraženiny',
     m_lag: 'Lag time dvojvrstvy (τ_lag)',
-    metrics_timescale_note: 'Jednotná fyzikální časová škála dvojvrstvy: τ_lag = d² / (6 D_mem) přímo odpovídá průlomu křivky v grafu C_rec(t).',
+    metrics_timescale_note: 'Fyzikální čas dvojvrstvy: τ_lag = d² / (6 D_mem) (konstantní donor, jímka v receptoru, prázdná membrána) odpovídá grafu C_rec(t).',
 
     // Sidebar Controls
     sidebar_title: 'Parametry simulace',
@@ -441,12 +443,12 @@ export const HELP_TOPICS = {
     en: {
       title: 'Partition Coefficient (K & log₁₀ K)',
       body: 'Thermodynamic ratio of equilibrium concentration in the hydrophobic membrane core vs. water: K = C_mem / C_water. Lipophilic compounds have K > 1 (log₁₀ K > 0); hydrophilic compounds have K < 1 (log₁₀ K < 0).',
-      impact: 'Higher K increases concentration inside the membrane (concentration jump in C(x)) and linearly increases permeability P = K·D_mem/d, while chemical potential u = C/K stays continuous.'
+      impact: 'Higher K increases concentration inside the membrane (concentration jump in C(x)) and linearly increases permeability P = K·D_mem/d, while scaled concentration u = C/K stays continuous.'
     },
     cz: {
       title: 'Rozdělovací koeficient (K a log₁₀ K)',
       body: 'Termodynamický poměr rovnovážné koncentrace v hydrofobním jádru membrány a ve vodě: K = C_mem / C_voda. Lipofilní látky mají K > 1 (log₁₀ K > 0), hydrofilní K < 1 (log₁₀ K < 0).',
-      impact: 'Vyšší K zvyšuje koncentraci uvnitř membrány (skok v grafu C(x)) a lineárně zvyšuje permeabilitu P = K·D_mem/d, přičemž chemický potenciál u = C/K zůstává spojitý.'
+      impact: 'Vyšší K zvyšuje koncentraci uvnitř membrány (skok v grafu C(x)) a lineárně zvyšuje permeabilitu P = K·D_mem/d, přičemž škálovaná koncentrace u = C/K zůstává spojitá.'
     }
   },
   conc: {
@@ -595,14 +597,14 @@ export const HELP_TOPICS = {
   },
   chemPotential: {
     en: {
-      title: 'Concentration C(x) vs. Chemical Potential u(x) = C / K',
-      body: 'At a lipid-water boundary, concentration C(x) jumps by factor K (C_mem = K·C_water), which often looks like a paradox. Diffusive flux is actually driven by the gradient of chemical potential u = C/K.',
-      impact: 'Toggle "Plot: u(x) = C/K" to confirm that u(x) is completely smooth and monotonically decreasing from donor to receiver!'
+      title: 'Concentration C(x) vs. Scaled Concentration u(x) = C / K',
+      body: 'At a lipid-water boundary, concentration C(x) jumps by factor K (C_mem = K·C_water), which often looks like a paradox. Because ideal-solution chemical potential is μ = μ°_wat + RT ln(C/K), phase equilibrium requires continuity of the partition-scaled concentration u = C/K rather than bare concentration C.',
+      impact: 'Toggle "Plot: u(x) = C/K" to confirm that the scaled concentration (and thus μ) is completely smooth and monotonically decreasing from donor to receiver!'
     },
     cz: {
-      title: 'Koncentrace C(x) vs. chemický potenciál u(x) = C / K',
-      body: 'Na rozhraní voda–lipid skáče koncentrace C(x) o faktor K (C_mem = K·C_voda), což vypadá jako paradox. Difuzní tok však ve skutečnosti řídí gradient chemického potenciálu u = C/K.',
-      impact: 'Přepněte graf na „u(x) = C/K“ a ověřte, že chemický potenciál je napříč rozhraním zcela spojitý a monotónně klesá z donoru do receptoru!'
+      title: 'Koncentrace C(x) vs. škálovaná koncentrace u(x) = C / K',
+      body: 'Na rozhraní voda–lipid skáče koncentrace C(x) o faktor K (C_mem = K·C_voda), což vypadá jako paradox. Protože chemický potenciál ideálního roztoku je μ = μ°_voda + RT ln(C/K), vyžaduje fázová rovnováha spojitost škálované koncentrace u = C/K, nikoli samotné koncentrace C.',
+      impact: 'Přepněte graf na „u(x) = C/K“ a ověřte, že škálovaná koncentrace (a tím i chemický potenciál μ) je napříč rozhraním zcela spojitá a monotónně klesá z donoru do receptoru!'
     }
   }
 };

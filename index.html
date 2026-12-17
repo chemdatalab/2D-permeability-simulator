@@ -276,7 +276,7 @@
                 <span id="profile-chart-sub" class="chart-sub" data-i18n="chart_profile_sub_cryst">Solid/dashed: free monomer | Shaded: precipitate crystals</span>
               </div>
               <div class="chart-btn-group">
-                <button id="btn-toggle-profile-quantity" class="btn-mini-toggle" aria-pressed="false" title="Toggle Concentration C(x) vs. Chemical Potential u(x) = C/K">
+                <button id="btn-toggle-profile-quantity" class="btn-mini-toggle" aria-pressed="false" title="Toggle Concentration C(x) vs. Partition-Scaled Concentration u(x) = C/K">
                   <span id="profile-quantity-label" data-i18n="chart_btn_plot_c">Plot: C(x)</span>
                 </button>
                 <button id="btn-toggle-profile-scale" class="btn-mini-toggle" aria-pressed="false" title="Toggle Linear vs. Log10 Y-axis">
@@ -380,7 +380,7 @@
           <div class="formula-box">
             <span><i>P<sub>eff</sub> = P<sub>0</sub> / (1 + r<sub>cake</sub> C<sub>precip</sub>)</i> &nbsp;|&nbsp; <i>&chi;<sub>AB</sub> = <span id="val-metrics-chi">0.25</span></i></span>
           </div>
-          <p class="metrics-footnote" data-i18n="metrics_timescale_note">Unified physical bilayer timescale: τ_lag = d² / (6 D_mem) directly matches the breakthrough onset on the C_rec(t) chart.</p>
+          <p class="metrics-footnote" data-i18n="metrics_timescale_note">Physical bilayer clock: τ_lag = d² / (6 D_mem) (constant donor, sink receiver, initially empty membrane) aligns with C_rec(t).</p>
         </div>
 
         <div class="sidebar-header">

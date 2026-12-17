@@ -477,9 +477,12 @@ export class ChartEngine {
     ctx.fillStyle = tc.textMuted;
     ctx.textAlign = 'left';
 
+    const isHomogeneousMembrane = !this.physics.params.hasChannel;
+    const showAnalyticalActive = this.showAnalyticalRef && isHomogeneousMembrane;
+
     if (fluxHistory.length < 2) {
       ctx.fillText(isFluxRateMode ? 'J(t) = dC/dt [mM/ms]' : 'C_rec(t) [mM]', padL, 29);
-      this.drawLegendRow(ctx, tc, w, padR, 29, viewSolute, this.showAnalyticalRef);
+      this.drawLegendRow(ctx, tc, w, padR, 29, viewSolute, showAnalyticalActive);
       ctx.strokeStyle = tc.gridLine;
       ctx.lineWidth = 1;
       for (let v = 0; v <= 1.0; v += 0.25) {
@@ -500,7 +503,7 @@ export class ChartEngine {
     }
 
     const latestTime = Math.max(this.physics.fixedDt || 1e-6, timeHistory[timeHistory.length - 1] || 0);
-    const minSpan = Math.max((this.physics.fixedDt || 1e-6) * 20, 5e-5);
+    const minSpan = Math.max((this.physics.fixedDt || 1e-6) * 20, this.physics.params.hasChannel ? 5e-6 : 5e-5);
     const timeSpan = Math.max(minSpan, latestTime);
     const startTime = 0.0;
 
@@ -512,11 +515,11 @@ export class ChartEngine {
       if (vB > maxValB) maxValB = vB;
     }
 
-    // Precompute analytical Crank / Carslaw-Jaeger closed-box reference curves if enabled
+    // Precompute exact 1D Crank / Carslaw-Jaeger closed-box reference curves (homogeneous membrane only)
     let anaSeriesA = null;
     let anaSeriesB = null;
     let tauLagA = 0;
-    if (this.showAnalyticalRef) {
+    if (showAnalyticalActive) {
       const samples = 80;
       if (viewSolute === 'A' || viewSolute === 'both') {
         anaSeriesA = new Float64Array(samples + 1);
@@ -552,7 +555,7 @@ export class ChartEngine {
       : 'C_rec(t) [mM]';
 
     ctx.fillText(fluxUnitLabel, padL, 29);
-    this.drawLegendRow(ctx, tc, w, padR, 29, viewSolute, this.showAnalyticalRef);
+    this.drawLegendRow(ctx, tc, w, padR, 29, viewSolute, showAnalyticalActive);
 
     const maxFluxY = Math.max(1e-6, rawMax * 1.2);
 
@@ -619,8 +622,8 @@ export class ChartEngine {
       drawFluxSeries(keyB, tc.soluteB, tc.soluteBFill, true);
     }
 
-    // Draw optional analytical Crank / Overton closed-box reference overlay
-    if (this.showAnalyticalRef) {
+    // Draw optional exact 1D analytical Crank / Overton closed-box reference overlay (homogeneous membrane only)
+    if (showAnalyticalActive) {
       const drawAnalyticalCurve = (series, color) => {
         if (!series) return;
         ctx.save();
@@ -662,6 +665,13 @@ export class ChartEngine {
         ctx.fillText(`τ_lag=${this.physics.formatLagTime(tauLagA)}`, tx + dxLbl, padT + 11);
         ctx.restore();
       }
+    } else if (this.showAnalyticalRef && !isHomogeneousMembrane) {
+      ctx.save();
+      ctx.font = '500 9.5px Inter, sans-serif';
+      ctx.fillStyle = tc.textMuted;
+      ctx.textAlign = 'right';
+      ctx.fillText(this.t('chart_analytical_pore_note'), w - padR - 4, padT + 12);
+      ctx.restore();
     }
 
     const numTicks = 5;

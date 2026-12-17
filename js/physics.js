@@ -1,7 +1,9 @@
 /**
  * physics.js - 2D Membrane Diffusion & Permeability Physics Engine (Dual-Solute & Crystallization)
  *
- * Solves coupled mass-conserving finite-volume Fickian PDEs in chemical potential u = C / K:
+ * Solves coupled mass-conserving finite-volume Fickian PDEs in partition-scaled concentration
+ * u = C / K (aqueous-equivalent activity, monotonically linked to chemical potential via
+ * μ = μ°_wat + RT ln u):
  *
  *   K(x,y) * ∂u/∂t = ∇ · ( D_hat(x,y) ∇u ),    where  D_hat(x,y) = K(x,y) · D(x,y)
  *
@@ -11,7 +13,8 @@
  *
  * Physical spatial spacing Δx = d / N_mem maps grid units directly to physical centimeters,
  * ensuring quantitative agreement with Overton's steady-state permeability P = K·D_mem / d
- * and Crank's non-steady-state bilayer lag time τ_lag = d² / (6·D_mem).
+ * and Crank's non-steady-state bilayer lag time τ_lag = d² / (6·D_mem) (for constant donor,
+ * zero-concentration sink receiver, and initially solute-free homogeneous membrane).
  */
 
 import { cloneDefaultParams, LAB_SCENARIOS } from './presets.js';
@@ -57,6 +60,7 @@ export class PhysicsEngine {
     this._lineC = new Float64Array(maxLen);
     this._lineU = new Float64Array(maxLen);
     this._lineOtherU = new Float64Array(maxLen);
+    this._lineOtherK = new Float64Array(maxLen);
 
     // Active visualization view filter: 'both' | 'A' | 'B'
     this.viewSolute = 'both';
@@ -173,17 +177,30 @@ export class PhysicsEngine {
   }
 
   /**
-   * Fixed physical integration time step derived solely from physical bilayer lag time,
+   * Fixed physical integration time step derived solely from physical transport timescales
+   * (homogeneous bilayer lag time, or fast 2D aqueous pore equilibration when `hasChannel` is on),
    * never from animation playback speed (`speedMultiplier`).
    */
   computeFixedDt() {
     const dCm = Math.max(1e-8, (this.params.thicknessNm || 3.9) * 1e-7);
-    const { dMemCm2s: dMemA } = this.computePhysicalDiffusivities(this.params.soluteA);
-    const { dMemCm2s: dMemB } = this.computePhysicalDiffusivities(this.params.soluteB);
+    const { rh: rhA, dWaterCm2s: dWatA, dMemCm2s: dMemA } = this.computePhysicalDiffusivities(this.params.soluteA);
+    const { rh: rhB, dWaterCm2s: dWatB, dMemCm2s: dMemB } = this.computePhysicalDiffusivities(this.params.soluteB);
     const maxDmem = Math.max(dMemA, dMemB, 1e-13);
     const minTauLag = (dCm * dCm) / (6.0 * maxDmem);
     // ~60 fixed steps per minimum bilayer lag time -> ~1% Crank lag-time precision
-    return Math.max(2e-7, Math.min(2e-4, minTauLag / 60.0));
+    let dt = Math.max(2e-7, Math.min(2e-4, minTauLag / 60.0));
+
+    // When a 2D transmembrane aqueous pore is active, use a finer physical step (~40 ns)
+    // to resolve rapid pore-throat equilibration and keep 2D ADI operator splitting converged.
+    if (this.params.hasChannel) {
+      const H = Math.max(dCm, this.ny * this.dxCm);
+      const maxDwat = Math.max(dWatA * this.getPoreCutoff(rhA), dWatB * this.getPoreCutoff(rhB), 1e-8);
+      const tauLateral = (H * H) / (4.0 * maxDwat);
+      const dtPore = Math.max(2e-8, Math.min(5e-8, tauLateral / 2.0));
+      dt = Math.min(dt, dtPore);
+    }
+
+    return dt;
   }
 
   updateMembraneGeometry() {
@@ -464,6 +481,7 @@ export class PhysicsEngine {
     const lineC = this._lineC;
     const lineU = this._lineU;
     const lineOtherU = this._lineOtherU;
+    const lineOtherK = this._lineOtherK;
 
     for (let i = 0; i < len; i++) {
       a[i] = 0.0;
@@ -489,7 +507,12 @@ export class PhysicsEngine {
       if (hasCross && (lineU[i] > 1e-9 || lineU[i + 1] > 1e-9)) {
         const cAvg = 0.5 * (lineC[i] + lineC[i + 1]);
         const satFactor = cAvg / (cAvg + 0.25);
-        let fCross = alpha * (-0.08 * chi * satFactor * (lineOtherU[i + 1] - lineOtherU[i]));
+        const kOtherAvg = 0.5 * (lineOtherK[i] + lineOtherK[i + 1]);
+        // Positive fCross moves mass from cell (i+1) into cell (i):
+        //   chi > 0 (steric repulsion): higher otherU at (i+1) pushes solute AWAY toward (i) -> fCross > 0
+        //   chi < 0 (co-transport):     higher otherU at (i+1) attracts solute TOWARD (i+1) -> fCross < 0
+        // Weighted by local kOtherAvg so excluded solutes (low K_other inside bilayer) exert proportionally small cross-drift.
+        let fCross = alpha * (0.08 * chi * satFactor * kOtherAvg * (lineOtherU[i + 1] - lineOtherU[i]));
         if (fCross > 0.0) {
           fCross = Math.min(fCross, 0.25 * lineC[i + 1]);
         } else if (fCross < 0.0) {
@@ -534,7 +557,7 @@ export class PhysicsEngine {
   /**
    * Executes one X-sweep across rows `0 .. yLimit - 1`.
    */
-  sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, dt, yLimit) {
+  sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, otherKVal, dt, yLimit) {
     const nx = this.nx;
     const chi = this.params.interactAB || 0.0;
     const hasCross = Boolean(otherUGrid && Math.abs(chi) > 1e-4);
@@ -549,6 +572,7 @@ export class PhysicsEngine {
     const lineC = this._lineC;
     const lineU = this._lineU;
     const lineOtherU = this._lineOtherU;
+    const lineOtherK = this._lineOtherK;
     const uOut = this._triOut;
 
     for (let y = 0; y < yLimit; y++) {
@@ -557,12 +581,16 @@ export class PhysicsEngine {
 
       for (let x = 0; x < nx; x++) {
         const idx = rowOffset + x;
+        const inCore = (x >= memStart && x < memEnd) && !inChannelY;
         lineD[x] = DmapGrid[idx];
-        lineK[x] = ((x >= memStart && x < memEnd) && !inChannelY) ? kVal : 1.0;
+        lineK[x] = inCore ? kVal : 1.0;
         lineMask[x] = maskGrid[idx];
         lineC[x] = CGrid[idx];
         lineU[x] = uGrid[idx];
-        if (hasCross) lineOtherU[x] = otherUGrid[idx];
+        if (hasCross) {
+          lineOtherU[x] = otherUGrid[idx];
+          lineOtherK[x] = inCore ? otherKVal : 1.0;
+        }
       }
 
       this.solveTridiagonalLine(nx, dt, srcU, chi, hasCross);
@@ -579,7 +607,7 @@ export class PhysicsEngine {
   /**
    * Executes one Y-sweep across all `nx` columns (used in full 2D ADI mode).
    */
-  sweepY(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, dt) {
+  sweepY(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, otherKVal, dt) {
     const nx = this.nx;
     const ny = this.ny;
     const chi = this.params.interactAB || 0.0;
@@ -595,6 +623,7 @@ export class PhysicsEngine {
     const lineC = this._lineC;
     const lineU = this._lineU;
     const lineOtherU = this._lineOtherU;
+    const lineOtherK = this._lineOtherK;
     const uOut = this._triOut;
 
     for (let x = 0; x < nx; x++) {
@@ -603,12 +632,16 @@ export class PhysicsEngine {
       for (let y = 0; y < ny; y++) {
         const idx = y * nx + x;
         const inChannelY = hasChannel && (y >= channelYStart && y <= channelYEnd);
+        const inCore = isMem && !inChannelY;
         lineD[y] = DmapGrid[idx];
-        lineK[y] = (isMem && !inChannelY) ? kVal : 1.0;
+        lineK[y] = inCore ? kVal : 1.0;
         lineMask[y] = maskGrid[idx];
         lineC[y] = CGrid[idx];
         lineU[y] = uGrid[idx];
-        if (hasCross) lineOtherU[y] = otherUGrid[idx];
+        if (hasCross) {
+          lineOtherU[y] = otherUGrid[idx];
+          lineOtherK[y] = inCore ? otherKVal : 1.0;
+        }
       }
 
       this.solveTridiagonalLine(ny, dt, srcU, chi, hasCross);
@@ -627,16 +660,17 @@ export class PhysicsEngine {
    * Automatically uses the exact 1D fast-path when y is uniform, and full 2D ADI
    * (alternating X->Y / Y->X sweeps) when an aqueous pore or 2D painted mask is present.
    */
-  solveSoluteDiffusionStep(CGrid, uGrid, DmapGrid, K, srcU, maskGrid, otherUGrid, dt, use1D, flipXY) {
+  solveSoluteDiffusionStep(CGrid, uGrid, DmapGrid, K, srcU, maskGrid, otherUGrid, otherK, dt, use1D, flipXY) {
     const kVal = Math.max(0.01, K);
+    const kOtherVal = Math.max(0.01, otherK || 1.0);
     if (use1D) {
-      this.sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, dt, 1);
+      this.sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt, 1);
     } else if (flipXY) {
-      this.sweepY(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, dt);
-      this.sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, dt, this.ny);
+      this.sweepY(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt);
+      this.sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt, this.ny);
     } else {
-      this.sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, dt, this.ny);
-      this.sweepY(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, dt);
+      this.sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt, this.ny);
+      this.sweepY(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt);
     }
   }
 
@@ -773,11 +807,11 @@ export class PhysicsEngine {
     const srcUB = this.params.soluteB.initialConc || 1.0;
 
     if (this._soluteFlip) {
-      this.solveSoluteDiffusionStep(this.C_B, this.u_B, this.Dmap_B, KB, srcUB, this.mask_B, this.u_A, dt, use1D, this._adiFlip);
-      this.solveSoluteDiffusionStep(this.C_A, this.u_A, this.Dmap_A, KA, srcUA, this.mask_A, this.u_B, dt, use1D, this._adiFlip);
+      this.solveSoluteDiffusionStep(this.C_B, this.u_B, this.Dmap_B, KB, srcUB, this.mask_B, this.u_A, KA, dt, use1D, this._adiFlip);
+      this.solveSoluteDiffusionStep(this.C_A, this.u_A, this.Dmap_A, KA, srcUA, this.mask_A, this.u_B, KB, dt, use1D, this._adiFlip);
     } else {
-      this.solveSoluteDiffusionStep(this.C_A, this.u_A, this.Dmap_A, KA, srcUA, this.mask_A, this.u_B, dt, use1D, this._adiFlip);
-      this.solveSoluteDiffusionStep(this.C_B, this.u_B, this.Dmap_B, KB, srcUB, this.mask_B, this.u_A, dt, use1D, this._adiFlip);
+      this.solveSoluteDiffusionStep(this.C_A, this.u_A, this.Dmap_A, KA, srcUA, this.mask_A, this.u_B, KB, dt, use1D, this._adiFlip);
+      this.solveSoluteDiffusionStep(this.C_B, this.u_B, this.Dmap_B, KB, srcUB, this.mask_B, this.u_A, KA, dt, use1D, this._adiFlip);
     }
 
     this._adiFlip = !this._adiFlip;
