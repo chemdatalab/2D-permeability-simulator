@@ -28,16 +28,16 @@ Membrane permeation is often taught as an algebraic formula ($P = K \cdot D / d$
 ### Part 1: Isolating the Fundamentals — Partitioning ($K$) vs. Diffusion ($D$)
 
 - **Q1.1 (Partition Ratio $K_{\text{obs}}$):**  
-  *Expected Values ($N = 160$ particles total):*
-  - *Polar Ion ($K = 0.05$):* $K_{\text{obs}} \approx 0.03 - 0.08$ (~7–10 particles enter the lipid phase out of 160).
-  - *Lipophilic Steroid ($K = 15.00$):* $K_{\text{obs}} \approx 12.0 - 19.0$ (~150 particles accumulate in the lipid phase out of 160).
+  *Expected Values* ($N = 160$ particles total):
+  - *Polar Ion* ($K = 0.05$): $K_{\text{obs}} \approx 0.03 - 0.08$ (~7–10 particles enter the lipid phase out of 160).
+  - *Lipophilic Steroid* ($K = 15.00$): $K_{\text{obs}} \approx 12.0 - 19.0$ (~150 particles accumulate in the lipid phase out of 160).
 - **Q1.2 (Thermodynamic Equilibrium from Kinetics):**  
-  *Expected Student Response:* Individual particles move completely at random due to thermal Brownian kicks. However, the boundary crossing probabilities obey exact detailed balance ($p_{\text{enter}} / p_{\text{exit}} = K \cdot v_{\text{lipid}} / v_{\text{water}}$): particles enter the preferred lipophilic phase much more readily than they escape back to water. At dynamic equilibrium, the forward crossing flux equals the reverse crossing flux, maintaining a stable ratio $N_{\text{lipid}} / N_{\text{water}} = K$ without any active pumping force.
+  *Expected Student Response:* Individual particles move completely at random due to thermal Brownian kicks. However, the boundary crossing probabilities obey exact detailed balance ($`p_{\text{enter}} / p_{\text{exit}} = K \cdot v_{\text{lipid}} / v_{\text{water}}`$): particles enter the preferred lipophilic phase much more readily than they escape back to water. At dynamic equilibrium, the forward crossing flux equals the reverse crossing flux, maintaining a stable ratio $`N_{\text{lipid}} / N_{\text{water}} = K`$ without any active pumping force.
 - **Q1.3 (Diffusion in Different Transport Environments):**  
-  *Expected Values (at $37^\circ\text{C}$, $r_h = 0.43\text{ nm}$, unified with the main engine's Solute A model):*
-  - *Bulk Water ($\eta \approx 0.69\text{ cP}$):* $D_{\text{wat}} \approx 1.15 \times 10^{-5}\text{ cm}^2/\text{s}$
-  - *Olive Oil ($\eta \approx 40\text{ cP}$):* $D_{\text{oil}} \approx 1.98 \times 10^{-7}\text{ cm}^2/\text{s}$
-  - *Hydrophobic Lipid Bilayer Core (steric + acyl-chain order hindrance):* $D_{\text{mem}} \approx 3.84 \times 10^{-10}\text{ cm}^2/\text{s}$
+  *Expected Values* (at $37^\circ\text{C}$, $r_h = 0.43\text{ nm}$, unified with the main engine's Solute A model):
+  - *Bulk Water* ($\eta \approx 0.69\text{ cP}$): $D_{\text{wat}} \approx 1.15 \times 10^{-5}\text{ cm}^2/\text{s}$
+  - *Olive Oil* ($\eta \approx 40\text{ cP}$): $D_{\text{oil}} \approx 1.98 \times 10^{-7}\text{ cm}^2/\text{s}$
+  - *Hydrophobic Lipid Bilayer Core* (steric + acyl-chain order hindrance): $D_{\text{mem}} \approx 3.84 \times 10^{-10}\text{ cm}^2/\text{s}$
 - **Q1.4 (Membrane Steric Hindrance Impact):**  
   *Expected Student Response:* Bulk olive oil ($\eta \approx 40\text{ cP}$) already slows Brownian diffusion ~55-fold relative to water ($\eta \approx 0.69\text{ cP}$) via Stokes–Einstein scaling ($D \propto 1/\eta$). Inside a phospholipid bilayer core, densely packed, ordered hydrocarbon acyl chains restrict free volume even more strongly, reducing $D_{\text{mem}}$ by several additional orders of magnitude relative to bulk aqueous solution.
 
@@ -48,10 +48,10 @@ Membrane permeation is often taught as an algebraic formula ($P = K \cdot D / d$
 - **Q2.1 (Concentration Jump Paradox & Scaled Concentration $u = C/K$):**  
   *Expected Student Response:* The sharp concentration jump does not violate Fick's law or mass conservation. Diffusive flux is driven by the gradient of thermodynamic chemical potential ($\mu = \mu^\circ_{\text{wat}} + RT \ln u$), expressed linearly in the solver through the partition-scaled concentration $u = C / K$ ($\mathbf{J} = -\hat{D} \nabla u$, with $\hat{D} = K D$). Because $u$ (and thus $\mu$) is continuous and smooth across the boundary ($u_{\text{water}} = u_{\text{membrane}}$), $\nabla u$ remains finite and well-behaved, resulting in continuous mass flux across the interface.
 - **Q2.2 (Table: Lipid Order and Lag Time):**  
-  *Expected Values (for Ibuprofen Solute A, $K = 3.05, r_h = 0.43\text{ nm}$):*
-  - *POPC Fluid ($37^\circ\text{C}, d = 3.9\text{ nm}, S = 0.60, \eta = 0.55$):* $P_{\text{eff}} = 3.00 \times 10^{-3}\text{ cm/s}$, bilayer $\tau_{\text{lag}} = 66\,\mu\text{s}$
-  - *DPPC Gel ($25^\circ\text{C}, d = 4.8\text{ nm}, S = 0.90, \eta = 0.15$):* $P_{\text{eff}} = 2.58 \times 10^{-4}\text{ cm/s}$, bilayer $\tau_{\text{lag}} = 944\,\mu\text{s}$ (**~14× longer lag time** and **~12× lower permeability**)
-  - *Teaching Note on Timescales & Boundary Conditions:* Remind students that Crank's $\tau_{\text{lag}} = d^2 / (6 D_{\text{mem}})$ assumes an initially solute-free homogeneous bilayer ($u(x,0)=0$) between a constant donor ($u(0,t)=C_0$) and a zero-concentration sink receiver ($u(d,t)=0$). For a single 4–5 nm phospholipid bilayer, $\tau_{\text{lag}}$ is naturally sub-millisecond ($\mu\text{s}$–$\text{ms}$), whereas macroscopic multi-layer barriers (e.g., 10–20 $\mu\text{m}$ *stratum corneum*) scale with $d^2$ to seconds or minutes. Because the simulator clock runs directly on the physical bilayer timescale ($\mu\text{s}$ / $\text{ms}$), students can toggle **Analytical Ref** on the $C_{\text{rec}}(t)$ chart (for homogeneous bilayers) to verify that numerical breakthrough aligns directly with $\tau_{\text{lag}}$ and the exact Crank–Overton closed-box solution.
+  *Expected Values* (for Ibuprofen Solute A, $K = 3.05, r_h = 0.43\text{ nm}$):
+  - *POPC Fluid* ($37^\circ\text{C}, d = 3.9\text{ nm}, S = 0.60, \eta = 0.55$): $P_{\text{eff}} = 3.00 \times 10^{-3}\text{ cm/s}$, bilayer $`\tau_{\text{lag}} = 66\,\mu\text{s}`$
+  - *DPPC Gel* ($25^\circ\text{C}, d = 4.8\text{ nm}, S = 0.90, \eta = 0.15$): $P_{\text{eff}} = 2.58 \times 10^{-4}\text{ cm/s}$, bilayer $`\tau_{\text{lag}} = 944\,\mu\text{s}`$ (**~14× longer lag time** and **~12× lower permeability**)
+  - *Teaching Note on Timescales & Boundary Conditions:* Remind students that Crank's $`\tau_{\text{lag}} = d^2 / (6 D_{\text{mem}})`$ assumes an initially solute-free homogeneous bilayer ($u(x,0)=0$) between a constant donor ($u(0,t)=C_0$) and a zero-concentration sink receiver ($u(d,t)=0$). For a single 4–5 nm phospholipid bilayer, $\tau_{\text{lag}}$ is naturally sub-millisecond (µs–ms), whereas macroscopic multi-layer barriers (e.g., 10–20 µm *stratum corneum*) scale with $d^2$ to seconds or minutes. Because the simulator clock runs directly on the physical bilayer timescale (µs / ms), students can toggle **Analytical Ref** on the $C_{\text{rec}}(t)$ chart (for homogeneous bilayers) to verify that numerical breakthrough aligns directly with $\tau_{\text{lag}}$ and the exact Crank–Overton closed-box solution.
 - **Q2.3 (Lag Time in Rigid Membranes):**  
   *Expected Student Response:* In rigid, highly ordered gel phases ($S \to 0.90$), lipid acyl chains are tightly packed with minimal free volume. This reduces intra-membrane diffusion $D_{\text{mem}}$ by an order of magnitude. Because permeation lag time scales inversely with diffusivity ($\tau_{\text{lag}} = d^2 / [6 D_{\text{mem}}]$), molecules take much longer to establish a linear steady-state gradient across the bilayer (e.g., in the skin's *stratum corneum* compared to fluid intestinal mucosal membranes).
 

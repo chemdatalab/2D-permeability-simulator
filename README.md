@@ -28,25 +28,38 @@ The **2D Membrane Permeability & Diffusion Simulator** provides a quantitative v
 ### 1. Fick's 2nd Law & Partition-Scaled Concentration Formulation
 Mass transport across phase boundaries with step-function partition coefficients $K$ is modeled on a physical finite-volume grid ($\Delta x = d / N_{\text{mem}}$) using the continuous partition-scaled concentration (aqueous-equivalent activity) $u(x,y,t)$, monotonically related to chemical potential by $\mu = \mu^\circ_{\text{wat}} + RT \ln u$:
 
-$$K(x,y) \frac{\partial u(x,y,t)}{\partial t} = \frac{\partial C_{\text{free}}(x,y,t)}{\partial t} = \nabla \cdot \left( \hat{D}(x,y) \, \nabla u(x,y,t) \right), \qquad \hat{D}(x,y) = K(x,y) \cdot D(x,y)$$
+```math
+K(x,y) \frac{\partial u(x,y,t)}{\partial t} = \frac{\partial C_{\text{free}}(x,y,t)}{\partial t} = \nabla \cdot \left( \hat{D}(x,y) \, \nabla u(x,y,t) \right), \qquad \hat{D}(x,y) = K(x,y) \cdot D(x,y)
+```
 
 where $u(x,y,t)$ relates to free dissolved solute concentration $C_{\text{free}}(x,y,t)$ by:
 
-$$u(x,y,t) = \begin{cases} C_{\text{free}}(x,y,t) & \text{in aqueous reservoirs } (K = 1,\; \hat{D} = D_{\text{wat}}) \\ \frac{C_{\text{free}}(x,y,t)}{K} & \text{inside hydrophobic lipid core } (\hat{D} = K \cdot D_{\text{mem}}) \end{cases}$$
+```math
+u(x,y,t) = \begin{cases}
+C_{\text{free}}(x,y,t) & \text{in aqueous reservoirs } (K = 1,\; \hat{D} = D_{\text{wat}}) \\
+\frac{C_{\text{free}}(x,y,t)}{K} & \text{inside hydrophobic lipid core } (\hat{D} = K \cdot D_{\text{mem}})
+\end{cases}
+```
 
-Writing the diffusive mobility explicitly as $\hat{D}_{\text{mem}} = K \cdot D_{\text{mem}}$ guarantees both Overton's steady-state flux scaling ($J = -\hat{D}_{\text{mem}} \nabla u = -\frac{K D_{\text{mem}}}{d} \Delta C$) and Crank's $K$-independent transient dynamics inside the membrane ($\partial u / \partial t = D_{\text{mem}} \nabla^2 u \implies \tau_{\text{lag}} = d^2 / [6 D_{\text{mem}}]$ for constant donor, zero-concentration sink receiver, and initially empty homogeneous membrane). The PDE is integrated via an unconditionally stable, strictly mass-conserving implicit tridiagonal alternating-direction (ADI) finite-volume solver with a fixed physical time step (automatically refined when a fast 2D aqueous pore is active) completely decoupled from the animation playback rate (`10 µs/s` – `100 ms/s`). At thermodynamic equilibrium across the lipid-water interface ($\mu_{\text{water}} = \mu_{\text{membrane}} \iff u_{\text{water}} = u_{\text{membrane}}$), Overton's partition jump condition holds:
+Writing the diffusive mobility explicitly as $`\hat{D}_{\text{mem}} = K \cdot D_{\text{mem}}`$ guarantees both Overton's steady-state flux scaling ($`J = -\hat{D}_{\text{mem}} \nabla u = -\frac{K D_{\text{mem}}}{d} \Delta C`$) and Crank's $K$-independent transient dynamics inside the membrane ($`\partial u / \partial t = D_{\text{mem}} \nabla^2 u \implies \tau_{\text{lag}} = d^2 / (6 D_{\text{mem}})`$ for constant donor, zero-concentration sink receiver, and initially empty homogeneous membrane). The PDE is integrated via an unconditionally stable, strictly mass-conserving implicit tridiagonal alternating-direction (ADI) finite-volume solver with a fixed physical time step (automatically refined when a fast 2D aqueous pore is active) completely decoupled from the animation playback rate (`10 µs/s` – `100 ms/s`). At thermodynamic equilibrium across the lipid-water interface ($`\mu_{\text{water}} = \mu_{\text{membrane}} \iff u_{\text{water}} = u_{\text{membrane}}`$), Overton's partition jump condition holds:
 
-$$C_{\text{membrane}} = K \cdot C_{\text{water}}$$
+```math
+C_{\text{membrane}} = K \cdot C_{\text{water}}
+```
 
 ---
 
 ### 2. Cross-Solute Coupling & Interactions ($\chi_{AB}$)
 Mutual interactions between Solute A and Solute B in concentrated mixtures are captured via interaction parameter $\chi_{AB}$:
 - **Steric Crowding / Repulsion ($\chi_{AB} > 0$):** High local concentration of Solute B reduces local diffusivity of Solute A:
-  $$D_{A,\text{eff}} = \frac{D_A}{1 + 0.45 \, \chi_{AB} \, C_B}$$
+  $$D_{A,\text{eff}} = \frac{D_A}{1 + 0.45 \chi_{AB} C_B}$$
 - **Co-Transport / Attraction ($\chi_{AB} < 0$):** Facilitated mobility via permeation enhancers or co-solvents:
-  $$D_{A,\text{eff}} = D_A \left(1 + 0.45 \, |\chi_{AB}| \, \min(3, C_B)\right)$$
-- **Cross-Interaction Drift:** Coupled finite-volume flux additionally includes a saturated Flory–Huggins-inspired cross-gradient contribution $\mathbf{J}_A^{\text{cross}} = -\hat{D}_A \left(+0.08 \, \chi_{AB} \frac{\bar{C}_A}{\bar{C}_A + 0.25} K_B \nabla u_B\right)$, so repulsive $\chi_{AB} > 0$ drives Solute A away from high-concentration regions of Solute B while attractive $\chi_{AB} < 0$ draws them together, strictly conserving total mass for each solute.
+  $$D_{A,\text{eff}} = D_A \left(1 + 0.45 |\chi_{AB}| \min(3, C_B)\right)$$
+- **Cross-Interaction Drift:** Coupled finite-volume flux additionally includes a saturated Flory–Huggins-inspired cross-gradient contribution so repulsive $\chi_{AB} > 0$ drives Solute A away from high-concentration regions of Solute B while attractive $\chi_{AB} < 0$ draws them together, strictly conserving total mass for each solute:
+
+```math
+\mathbf{J}_A^{\text{cross}} = -\hat{D}_A \left(+0.08 \, \chi_{AB} \frac{\bar{C}_A}{\bar{C}_A + 0.25} K_B \nabla u_B\right)
+```
 
 ---
 
@@ -59,13 +72,17 @@ Assumes ideal dilute solutions ($C_{\text{sat}} \to \infty$) where all solute ex
 #### 💎 Crystallization & Solubility Mode
 When total local concentration exceeds aqueous solubility limit ($C_{\text{free}} > C_{\text{sat}}$), supersaturation occurs ($\Delta C = C_{\text{free}} - C_{\text{sat}} > 0$). Excess solute nucleates and precipitates into solid crystalline fraction $C_{\text{precip}}$:
 
-$$\frac{\partial C_{\text{precip}}}{\partial t} = k_{\text{cryst}} \cdot \max\left(0, \frac{C_{\text{free}} - C_{\text{sat}}}{C_{\text{sat}}}\right) - k_{\text{dissol}} \cdot C_{\text{precip}}$$
+```math
+\frac{\partial C_{\text{precip}}}{\partial t} = k_{\text{cryst}} \cdot \max\left(0, \frac{C_{\text{free}} - C_{\text{sat}}}{C_{\text{sat}}}\right) - k_{\text{dissol}} \cdot C_{\text{precip}}
+```
 
-- **Free Monomer Activity:** Only dissolved $C_{\text{free}} \le C_{\text{sat}}$ drives scaled concentration $u$ and partitions into the lipid bilayer.
+- **Free Monomer Activity:** Only dissolved $`C_{\text{free}} \le C_{\text{sat}}`$ drives scaled concentration $u$ and partitions into the lipid bilayer.
 - **Saturation Flux Plateau:** Flux plateaus at high concentration rather than increasing indefinitely.
 - **Membrane Surface Fouling / Cake Layer:** Precipitated crystals depositing at the donor-membrane boundary ($x = x_{\text{memStart}}$) form a physical cake layer that increases barrier diffusion resistance:
-  $$D_{\text{eff}}(x, y) = \frac{D_{\text{base}}(x, y)}{1 + r_{\text{cake}} \cdot (C_{\text{precip}, A} + C_{\text{precip}, B})}$$
-  $$P_{\text{eff}} = \frac{P_0}{1 + r_{\text{cake}} \cdot \bar{C}_{\text{precip, surface}}}$$
+
+```math
+D_{\text{eff}}(x, y) = \frac{D_{\text{base}}(x, y)}{1 + r_{\text{cake}} \cdot (C_{\text{precip}, A} + C_{\text{precip}, B})}, \qquad P_{\text{eff}} = \frac{P_0}{1 + r_{\text{cake}} \cdot \bar{C}_{\text{precip, surface}}}
+```
 
 ---
 
@@ -99,12 +116,14 @@ where $E_a / R \approx 2180\text{ K}$, scaling $D_{\text{water}}$ from $2.30 \ti
 ### 6. Hydrophobic Membrane Core Diffusion & Effective Permeability
 Diffusion within hydrocarbon acyl chains $D_{\text{mem}}$ incorporates steric free-volume hindrance ($\gamma_{\text{mem}} \approx 1.6 \times 10^{-4}$), membrane affinity, fluidity $\eta$, lipid order parameter $S$, and solute shape:
 
-$$D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \text{Affinity}) \cdot \eta \cdot (1 - 0.82 \, S) \cdot \left(\frac{0.17}{r_h}\right)^{0.6} \cdot \frac{1}{\sqrt{f_{\text{shape}}}}$$
+```math
+D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \text{Affinity}) \cdot \eta \cdot (1 - 0.82 \, S) \cdot \left(\frac{0.17}{r_h}\right)^{0.6} \cdot \frac{1}{\sqrt{f_{\text{shape}}}}
+```
 
-- **Effective Permeability ($P_{\text{eff}}$)**:
+- **Effective Permeability ($P_{\text{eff}}$):**
   $$P_{\text{eff}} = \frac{K \cdot D_{\text{mem}}}{d \cdot (1 + r_{\text{cake}} \cdot C_{\text{precip}})} \quad [\text{cm/s}]$$
-- **Theoretical Physical Lag Time ($\tau_{\text{lag}}$, constant donor / zero-sink receiver / initially solute-free homogeneous membrane)**:
-  $$\tau_{\text{lag}} = \frac{d^2}{6 \, D_{\text{mem}}} \cdot (1 + r_{\text{cake}} \cdot C_{\text{precip}})$$
+- **Theoretical Physical Lag Time ($\tau_{\text{lag}}$, constant donor / zero-sink receiver / initially solute-free homogeneous membrane):**
+  $$\tau_{\text{lag}} = \frac{d^2}{6 D_{\text{mem}}} \cdot (1 + r_{\text{cake}} \cdot C_{\text{precip}})$$
 
 ---
 
@@ -159,8 +178,8 @@ To prevent misapplication outside its intended educational domain, users and ins
 - **Orthogonal Visualizers**:
   - *Heatmap / Bilayer (Micro) View*: Independently switchable from solute display (`Both A+B`, `Solute A`, `Solute B`), with dynamic numeric color-bar legend and animated lipid bilayers.
 - **Dynamic HiDPI 1D & Time-Series Charts**:
-  - *1D Spatial Profile*: Real-time toggle between concentration $C(x)$ (showing free monomers, shaded precipitates, and $C_{\text{sat}}$ lines) and continuous partition-scaled concentration $u(x) = C/K$, with Linear and $\log_{10}$ Y-axis scaling.
-  - *Receiver Accumulation $C_{\text{rec}}(t)$ / Instantaneous Flux $J(t)$*: Full-history receiver accumulation and derivative flux curves on the true physical bilayer clock (`µs / ms / s`), with a 1-click **`Analytical Ref`** toggle overlaying the exact 1D Crank–Overton closed-box solution and $\tau_{\text{lag}}$ marker for homogeneous bilayers, plus clean single-schema CSV exports.
+  - **1D Spatial Profile:** Real-time toggle between concentration $C(x)$ (showing free monomers, shaded precipitates, and $C_{\text{sat}}$ lines) and continuous partition-scaled concentration $u(x) = C/K$, with Linear and $\log_{10}$ Y-axis scaling.
+  - **Receiver Accumulation $C_{\text{rec}}(t)$ / Instantaneous Flux $J(t)$:** Full-history receiver accumulation and derivative flux curves on the true physical bilayer clock (`µs / ms / s`), with a 1-click **`Analytical Ref`** toggle overlaying the exact 1D Crank–Overton closed-box solution and $\tau_{\text{lag}}$ marker for homogeneous bilayers, plus clean single-schema CSV exports.
 - **Comparative Metrics Table**: Side-by-side comparison of $D_{\text{wat}}$, $D_{\text{mem}}$, $P_{\text{eff}}$, $\log_{10} K$, $\log_{10} P_{\text{eff}}$, $C_{\text{sat}}$, % Precipitated, and microscopic bilayer lag time $\tau_{\text{lag}}$, with contextual `(i)` parameter help popovers.
 
 ---
@@ -261,13 +280,13 @@ This simulator and its mathematical-physical model are grounded in the theoretic
    > *Formulation of Fick's 1st and 2nd laws of diffusion describing diffusive flux and time-dependent concentration dynamics.*
 
 3. **Diamond, J. M., & Katz, Y. (1974).** *Interpretation of nonelectrolyte partition coefficients between dimyristoyl lecithin and water.* The Journal of Membrane Biology, 17(1), 121–154. [DOI: 10.1007/BF01870176](https://doi.org/10.1007/BF01870176)
-   > *Detailed thermodynamic analysis of partition coefficient $K$ and solvation contributions of nonelectrolytes across lipid bilayers.*
+   > Detailed thermodynamic analysis of partition coefficient $K$ and solvation contributions of nonelectrolytes across lipid bilayers.
 
 4. **Marrink, S. J., & Berendsen, H. J. (1994).** *Simulation of water transport through a lipid membrane.* The Journal of Physical Chemistry, 98(15), 4155–4168. [DOI: 10.1021/j100066a040](https://doi.org/10.1021/j100066a040)
-   > *Pioneering molecular dynamics simulation determining local diffusion coefficient profiles D(z) and free energy barriers $\Delta G(z)$ across phospholipid bilayers.*
+   > Pioneering molecular dynamics simulation determining local diffusion coefficient profiles $D(z)$ and free energy barriers $\Delta G(z)$ across phospholipid bilayers.
 
 5. **Crank, J. (1975).** *The Mathematics of Diffusion.* 2nd Edition, Oxford University Press, Oxford. ISBN: 978-0198534112.
-   > *Classic mathematical reference for analytical solutions of membrane diffusion and derivation of the permeation lag time $\tau = d^2 / (6D)$.*
+   > Classic mathematical reference for analytical solutions of membrane diffusion and derivation of the permeation lag time $\tau = d^2 / (6D)$.
 
 6. **Walter, A., & Gutknecht, J. (1986).** *Permeability of small nonelectrolytes through lipid bilayer membranes.* The Journal of Membrane Biology, 90(3), 207–217. [DOI: 10.1007/BF01870127](https://doi.org/10.1007/BF01870127)
    > *Experimental determination of small molecule permeability across planar lipid bilayer membranes and testing the limits of Overton's rule.*
