@@ -13,6 +13,7 @@ By completing this virtual laboratory activity, you will be able to:
 3. Investigate how molecular size, geometry (Perrin shape factor), temperature, and membrane fluidity affect permeation lag time ($\tau_{\text{lag}}$).
 4. Evaluate why supersaturated drug formulations (BCS Class II) deviate from ideal linear Fickian flux and suffer from membrane surface fouling (*cake layer resistance*).
 5. Analyze multi-solute interactions ($\chi_{AB}$) modeling drug-excipient or drug-enhancer co-transport.
+6. Apply the **Henderson–Hasselbalch equation** to predict pH-dependent distribution ($`D(\text{pH})`$), pH-dependent solubility ($`S(\text{pH})`$), zwitterionic bell-shaped profiles, and **transmembrane ion trapping** across asymmetric physiological pH gradients.
 
 ---
 
@@ -58,7 +59,7 @@ Return to the top **2D Simulation Canvas**.
 3. Examine the **1D Spatial Profile** chart (bottom-left), then click **Plot: C(x)** to switch it to **Plot: u(x) = C/K** and back.
 
 **Questions:**
-- **Q2.1 (The Concentration Jump Paradox):** In the 1D $C(x)$ chart, Solute A (Blue, solid line, Ibuprofen, $K = 3.05$) exhibits a steep concentration peak inside the membrane, whereas Solute B (Red, dashed line, Caffeine, $K = 0.15$) exhibits a deep concentration dip. When you toggle to **Plot: u(x) = C/K**, what happens to the jump? Does the jump in $C(x)$ violate Fick’s law?
+- **Q2.1 (The Concentration Jump Paradox):** In the 1D $C(x)$ chart at physiological $\text{pH } 7.4$, Solute A (Blue, solid line, Ibuprofen, weak acid $\text{p}K_a = 4.45$, $\log P = +3.50 \implies D(7.4) = 3.54$) exhibits a steep concentration peak inside the membrane, whereas Solute B (Red, dashed line, Caffeine, neutral, $\log P = -0.07 \implies D = 0.85$) exhibits a slight concentration dip. When you toggle to **Plot: u(x) = C/K**, what happens to the jump? Does the jump in $C(x)$ violate Fick’s law?
   > *Your Explanation:*
 
 - **Q2.2 (Membrane Fluidity & Lag Time):** Switch **Scenario** to **Lab 2b: Rigid DPPC Gel & Lag Time** (or change **Lipid Composition** from **POPC** to **DPPC Bilayer**). Record the values from the metrics table (note: Crank's $\tau_{\text{lag}} = d^2 / [6 D_{\text{mem}}]$ is the microscopic transit time across a single initially empty 4–5 nm homogeneous bilayer between constant donor and zero-sink receiver):
@@ -75,7 +76,7 @@ Return to the top **2D Simulation Canvas**.
 
 ## 🧪 Part 3: Formulation Science — Supersaturation, Precipitation, and Membrane Caking
 
-1. In the header **Scenario** menu, select **Lab 3: BCS II Supersaturation & Cake Layer** (which switches to **💎 Crystallization** and sets Solute A to $C_{A0} = 3.0\text{ mM}$, $C_{\text{sat}, A} = 1.00\text{ mM}$, $k_{\text{cryst}} = 4.0\text{ ms}^{-1}$, $r_{\text{cake}} = 0.80$).
+1. In the header **Scenario** menu, select **Lab 3: BCS II Supersaturation & Cake Layer (Carbamazepine)** (which switches to **💎 Crystallization** and loads neutral BCS Class II Carbamazepine at $C_{A0} = 3.0\text{ mM}$, $S_{0,A} = 1.00\text{ mM}$, $k_{\text{cryst}} = 4.0\text{ ms}^{-1}$, $r_{\text{cake}} = 0.80$).
 2. Observe the **2D Simulation Canvas**, the **Receiver Accumulation $C_{\text{rec}}(t)$** chart (try toggling **Analytical Ref** to compare against ideal infinite dilution, and **Show: Flux $J(t)$**).
 
 **Questions:**
@@ -105,6 +106,31 @@ Return to the top **2D Simulation Canvas**.
 
 ---
 
+## 🧪 Part 5: Acid–Base Ionization, Zwitterions & Transmembrane Ion Trapping (Henderson–Hasselbalch)
+
+1. In the header **Scenario** menu, select **Lab 5a: pH-Partitioning & Zwitterion (Ibuprofen vs. Cetirizine)** (symmetric $\text{pH}_D = \text{pH}_R = 7.4$).
+2. Keep **Symmetric pH ($\text{pH}_D = \text{pH}_R$)** checked and slide **Donor pH** across `2.0`, `5.5`, `7.4`, and `10.0`. Observe $`\log_{10} D(\text{pH}_D)`$, Neutral %, and $`P_{\text{eff}}`$ for weak-acid **Ibuprofen** ($\text{p}K_a = 4.45$) vs. zwitterionic **Cetirizine** ($\text{p}K_{a1} = 2.90$, $\text{p}K_{a2} = 8.00$, $\text{pI} = 5.45$).
+3. Next, select **Lab 5b: GI Ion Trapping (Stomach pH 2.0 → Blood pH 7.4)** (Ibuprofen + weak-base Lidocaine, $\text{p}K_a = 7.90$). Watch **1D Profile $C(x)$**, toggle to **Plot: u(x)**, and toggle **Analytical Ref** on $C_{\text{rec}}(t)$.
+4. Finally, select **Lab 5c: Lysosomal Trapping (Blood pH 7.4 → Lysosome pH 5.0)** (weak-base Propranolol, $\text{p}K_a = 9.45$, vs. Ibuprofen), and test what happens if you check **Insert Aqueous Pore Channel** while asymmetric pH is active.
+
+**Questions:**
+- **Q5.1 (Acid vs. Zwitterion pH Profiles):** Record $P_{\text{eff}}$ and Neutral / Isoelectric % across pH:
+
+| Aqueous pH | Ibuprofen ($\text{p}K_a = 4.45$) $P_{\text{eff}}$ | Cetirizine ($\text{p}K_{a1} = 2.9$, $\text{p}K_{a2} = 8.0$) $P_{\text{eff}}$ | Dominant Cetirizine Charge (`+`, `±`, `−`) |
+| :--- | :--- | :--- | :---: |
+| **pH 2.0 (Stomach)** | | | |
+| **pH 5.5 (near $\text{pI}$)** | | | |
+| **pH 7.4 (Blood)** | | | |
+| **pH 10.0 (Alkaline)** | | | |
+
+- **Q5.2 (GI & Lysosomal Ion Trapping vs. Chemical Potential):** In **Lab 5b (Stomach pH 2.0 → Blood pH 7.4)**, Ibuprofen's total concentration in the blood receiver rises hundreds of times above its equilibrium concentration in the stomach donor ($`C_R / C_D = f_0(\text{pH}_D) / f_0(\text{pH}_R) \approx 889\times`$). Does this represent active transport? How does toggling **Plot: u(x)** resolve the apparent "uphill" transport? Why does weak-base **Propranolol** instead accumulate in the acidic lysosome (**Lab 5c**)?
+  > *Your Explanation:*
+
+- **Q5.3 (Pore Leakage & pH-Dependent Solubility):** What happens to lysosomal ion trapping when you open a non-selective **Aqueous Pore Channel**? Separately, explain why weak-acid Ibuprofen ($S_0 = 0.22\text{ mM}$) precipitates easily at acidic stomach pH but dissolves completely at blood pH $7.4$ according to $`S(\text{pH}) = S_0 / f_0(\text{pH})`$.
+  > *Your Explanation:*
+
+---
+
 ## 📝 Synthesis Question
-Summarize how 2D-Permeability-Simulator demonstrates the trade-offs in formulating poorly water-soluble (BCS Class II) drugs: balancing lipophilic permeability ($K$), solubility limits ($C_{\text{sat}}$), and precipitation risks.
+Summarize how 2D-Permeability-Simulator demonstrates the trade-offs in formulating ionizable and poorly water-soluble drugs: balancing intrinsic lipophilicity ($\log P$), acid–base ionization ($`\log D(\text{pH})`$, ion trapping), pH-dependent solubility ($`S(\text{pH})`$), and precipitation / cake-layer risks.
 > *Your Synthesis:*

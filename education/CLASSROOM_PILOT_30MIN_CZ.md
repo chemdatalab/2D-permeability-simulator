@@ -12,7 +12,7 @@
 | :---: | :--- | :--- |
 | **0–3 min** | **Pre-check** | Anonymní 3otázkový konceptuální minitest (papír / Mentimeter / MS Forms) před otevřením simulátoru. |
 | **3–13 min** | **Fáze 1: $K$ vs. $D$ & koncentrační skok** | Studenti ve dvojicích otevřou simulátor: (a) kliknou na horní odkaz **🔬 Začít minisimulátory K a D ↓** a porovnají *Minisimulátor 1* ($K / \log_{10} K$) a *Minisimulátor 2* ($D$ – voda vs. olej vs. lipidové jádro); (b) v horním menu vyberou **Úloha 2a (POPC, Nekonečné zředění)**, přepnou 1D graf mezi **`Graf: C(x)`** a **`Graf: u(x) = C/K`** (spojitá škálovaná koncentrace svázaná s chemickým potenciálem!), poté přepnou na **Úloha 2b (DPPC Gel)** pro porovnání $P_{\text{eff}}$ a $\tau_{\text{lag}}$ (~14× delší). |
-| **13–23 min** | **Fáze 2: Krystalizace a „spring-and-parachute“** | V horním menu vyberou 1 klikem **Úloha 3: BCS II přesycení a cake layer** (nastaví režim *Krystalizace*, $C_{A0} = 3{,}0\text{ mM}$, $C_{\text{sat},A} = 1{,}0\text{ mM}$, $k_{\text{cryst}} = 4{,}0\text{ ms}^{-1}$, $r_{\text{cake}} = 0{,}80$). Studenti sledují krystalky u rozhraní, odznak **`⚠️ Cake vrstva`**, zploštění křivky akumulace $C_{\text{rec}}(t)$ oproti přepínači **`Analytika`** a pokles okamžitého toku $J(t)$. |
+| **13–23 min** | **Fáze 2: Krystalizace a ion trapping** | V horním menu vyberou 1 klikem **Úloha 3: BCS II přesycení a cake layer (Karbamazepin)** ($C_{A0} = 3{,}0\text{ mM}$, $S_{0,A} = 1{,}0\text{ mM}$, $k_{\text{cryst}} = 4{,}0\text{ ms}^{-1}$, $r_{\text{cake}} = 0{,}80$) pro sledování krystalků, **`⚠️ Cake vrstva`** a zploštění $C_{\text{rec}}(t)$ oproti **`Analytika`**; poté přepnou na **Úloha 5b: GI ion trapping (Žaludek pH 2,0 → Krev pH 7,4)** a porovnají kyselý Ibuprofen (hromadí se v krvi) s bazickým Lidocainem (zablokován v žaludku). |
 | **23–28 min** | **Post-check + zpětná vazba** | Stejné 3 konceptuální otázky jako na začátku + 3 krátké otázky ke srozumitelnosti nástroje. |
 | **28–30 min** | **Krátké shrnutí vyučujícího** | Společné vysvětlení kontinuity chemického potenciálu a škálované koncentrace ($u = C/K$, $\mu = \mu^\circ_{\text{voda}} + RT \ln u$) a omezení 1D předpokladu nekonečného zředění. |
 
@@ -53,7 +53,7 @@
 
 ## 4. Krátká anonymní zpětná vazba studentů (na konec hodiny)
 
-1. Simulátor mi pomohl lépe si představit rozdíl mezi rozdělovacím koeficientem $K$, difuzí $D$ a vlivem krystalizace:  
+1. Simulátor mi pomohl lépe si představit rozdíl mezi rozdělovacím koeficientem ($K$ / $`\log D(\text{pH})`$), difuzí $D$ a vlivem krystalizace:  
    `(1 – vůbec)   [ ] 1   [ ] 2   [ ] 3   [ ] 4   [ ] 5   (5 – výrazně)`
 2. *Ovládání aplikace a pokyny byly srozumitelné bez nutnosti další technické pomoci:*  
    `(1 – vůbec)   [ ] 1   [ ] 2   [ ] 3   [ ] 4   [ ] 5   (5 – zcela)`

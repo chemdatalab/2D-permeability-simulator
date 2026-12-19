@@ -12,7 +12,7 @@
 | :---: | :--- | :--- |
 | **0–3 min** | **Pre-check** | Anonymous 3-question conceptual check (paper slip or live poll) before opening the simulator. |
 | **3–13 min** | **Phase 1: $K$ vs. $D$ & Concentration Jump** | Working in pairs, students open the app (default **Classroom** mode): (a) jump to **🔬 Start with K & D Minisimulators ↓** to compare *Minisimulator 1* ($K / \log_{10} K$) and *Minisimulator 2* ($D$ in water vs. olive oil vs. lipid core); (b) select **Lab 2a: Overton & POPC Fluid**, toggle the 1D profile between **`Plot: C(x)`** and **`Plot: u(x) = C/K`**, then switch to **Lab 2b: Rigid DPPC Gel** to compare $P_{\text{eff}}$ and bilayer lag time $\tau_{\text{lag}}$ (~14× longer). |
-| **13–23 min** | **Phase 2: Crystallization & Spring-and-Parachute** | Select 1-click **Lab 3: BCS II Supersaturation & Cake Layer** (sets *Crystallization* mode, Solute A $C_{A0} = 3.0\text{ mM}$, $C_{\text{sat},A} = 1.0\text{ mM}$, $k_{\text{cryst}} = 4.0\text{ ms}^{-1}$, $r_{\text{cake}} = 0.80$). Students observe micro-crystals, the **`⚠️ Cake Layer`** badge, the flattening of receiver accumulation $C_{\text{rec}}(t)$ relative to **`Analytical Ref`**, and the decline in instantaneous flux $J(t)$. |
+| **13–23 min** | **Phase 2: Crystallization & Ion Trapping** | Select 1-click **Lab 3: BCS II Supersaturation & Cake Layer (Carbamazepine)** ($C_{A0} = 3.0\text{ mM}$, $S_{0,A} = 1.0\text{ mM}$, $k_{\text{cryst}} = 4.0\text{ ms}^{-1}$, $r_{\text{cake}} = 0.80$) to observe micro-crystals, **`⚠️ Cake Layer`**, and flux flattening vs. **`Analytical Ref`**; then switch to **Lab 5b: GI Ion Trapping (Stomach pH 2.0 → Blood pH 7.4)** to watch weak-acid Ibuprofen accumulate in blood while basic Lidocaine stays blocked in the stomach. |
 | **23–28 min** | **Post-check + Feedback** | Identical 3 conceptual questions plus a 3-item usability/clarity survey. |
 | **28–30 min** | **Instructor Wrap-Up** | Concise debrief on continuity of chemical potential and partition-scaled concentration ($u = C/K$, $\mu = \mu^\circ_{\text{wat}} + RT \ln u$) and why ideal infinite-dilution models fail for poorly soluble drugs. |
 
@@ -51,7 +51,7 @@
 
 ## 4. 3-Item Anonymous Student Feedback (End of Session)
 
-1. The simulator helped me distinguish thermodynamic partitioning ($K$), diffusion ($D$), and crystallization effects:  
+1. The simulator helped me distinguish thermodynamic partitioning ($K$ / $`\log D(\text{pH})`$), diffusion ($D$), and crystallization effects:  
    `(1 – not at all)   [ ] 1   [ ] 2   [ ] 3   [ ] 4   [ ] 5   (5 – very much)`
 2. *The interface and instructions were clear without needing extra technical help:*  
    `(1 – not at all)   [ ] 1   [ ] 2   [ ] 3   [ ] 4   [ ] 5   (5 – completely)`

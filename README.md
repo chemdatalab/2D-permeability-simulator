@@ -15,7 +15,8 @@ An interactive, zero-install web application for visualizing and simulating 2D n
 ## 🔬 Overview & Theoretical Principles
 
 The **2D Membrane Permeability & Diffusion Simulator** provides a quantitative visual environment to simulate solute transport across biological lipid bilayer membranes based on:
-- **Coupled Dual-Solute Fickian Diffusion** using partition-scaled concentration $u = C/K$ (linked to chemical potential $\mu = \mu^\circ_{\text{wat}} + RT \ln u$).
+- **Coupled Dual-Solute Fickian Diffusion** using normalized partition-scaled concentration $u$ (linked to chemical potential $\mu = \mu^\circ_{\text{donor}} + RT \ln u$).
+- **Henderson–Hasselbalch Acid–Base Ionization ($\text{pH}/\text{p}K_a$):** Models neutral species, weak acids, weak bases, and diprotic zwitterions ($\text{p}K_{a1}, \text{p}K_{a2}$), pH-dependent distribution $D(\text{pH}) = f_0(\text{pH}) K_0$, pH-dependent solubility $S(\text{pH})$, and **transmembrane ion trapping** across asymmetric donor/receiver pH gradients.
 - **Flory-Huggins Cross-Solute Interactions ($\chi_{AB}$)** modeling competitive steric crowding or co-transport.
 - **Concentration Dependence & Solubility Limits ($C_{\text{sat}}$)** with nucleation, precipitation kinetics, and dissolution.
 - **Membrane Surface Fouling & Cake Resistance** caused by solid crystal deposition.
@@ -49,7 +50,27 @@ C_{\text{membrane}} = K \cdot C_{\text{water}}
 
 ---
 
-### 2. Cross-Solute Coupling & Interactions ($\chi_{AB}$)
+### 2. Henderson–Hasselbalch Acid–Base Ionization, $\log D(\text{pH})$, $S(\text{pH})$ & Ion Trapping
+In aqueous compartments at local pH (donor $\text{pH}_D$, receiver $\text{pH}_R$), rapid acid–base equilibrium determines the neutral (or net-neutral isoelectric zwitterion) fraction $f_0(\text{pH})$:
+
+```math
+f_0(\text{pH}) = \begin{cases}
+1 & \text{neutral} \\
+\left(1 + 10^{\text{pH} - \text{p}K_a}\right)^{-1} & \text{weak acid } (\text{HA} \rightleftharpoons \text{H}^+ + \text{A}^-) \\
+\left(1 + 10^{\text{p}K_a - \text{pH}}\right)^{-1} & \text{weak base } (\text{BH}^+ \rightleftharpoons \text{B} + \text{H}^+) \\
+\left(1 + 10^{\text{p}K_{a1} - \text{pH}} + 10^{\text{pH} - \text{p}K_{a2}}\right)^{-1} & \text{zwitterion } (\text{H}_2\text{A}^+ \rightleftharpoons \text{HA}^\pm \rightleftharpoons \text{A}^-)
+\end{cases}
+```
+
+Under the pH-partition hypothesis (only uncharged/isoelectric species partition into the hydrophobic core with intrinsic $K_0 = 10^{\log P}$), writing the PDE with normalized regional capacities $`\tilde{\kappa}_D = \kappa_D / \kappa_{\text{ref}}`$, $`\tilde{\kappa}_{\text{mem}} = K_0 / \kappa_{\text{ref}}`$, $`\tilde{\kappa}_R = \kappa_R / \kappa_{\text{ref}}`$ (where $`\kappa_{\text{aq}} = 1 / f_0(\text{pH})`$ and $`\kappa_{\text{ref}} = \max(\kappa_D, \kappa_R, 1)`$) automatically guarantees:
+- **Effective distribution & permeability:** $`D(\text{pH}_D) = f_0(\text{pH}_D) \cdot K_0`$ and $`P_{\text{eff}}(\text{pH}_D) = D(\text{pH}_D) D_{\text{mem}} / d`$.
+- **Exact Jacobs / Shore–Brodie–Hogben ion trapping at equilibrium:** $`C_{\text{rec,eq}} / C_{\text{donor,eq}} = f_0(\text{pH}_D) / f_0(\text{pH}_R)`$ (e.g., $889\times$ into blood pH 7.4 for weak-acid Ibuprofen from stomach pH 2.0; $249\times$ into acidic lysosome pH 5.0 for weak-base Propranolol from blood pH 7.4).
+- **pH-dependent solubility:** $`S(\text{pH}) = \min\!\left(S_0 / f_0(\text{pH}),\; 100\,S_0\right)`$ (capped at salt solubility product $K_{sp}$ ceiling).
+- **Non-selective aqueous pore leakage:** When `hasChannel` is enabled under asymmetric pH, total solute $C_{\text{free}}$ diffuses directly through the aqueous pore lumen, realistically dissipating ion trapping ($`C_R / C_D \to 1`$) while strictly conserving mass.
+
+---
+
+### 3. Cross-Solute Coupling & Interactions ($\chi_{AB}$)
 Mutual interactions between Solute A and Solute B in concentrated mixtures are captured via interaction parameter $\chi_{AB}$:
 - **Steric Crowding / Repulsion ($\chi_{AB} > 0$):** High local concentration of Solute B reduces local diffusivity of Solute A:
   $$D_{A,\text{eff}} = \frac{D_A}{1 + 0.45 \chi_{AB} C_B}$$
@@ -63,7 +84,7 @@ Mutual interactions between Solute A and Solute B in concentrated mixtures are c
 
 ---
 
-### 3. Concentration Dependence, Solubility Limits & Crystallization Kinetics
+### 4. Concentration Dependence, Solubility Limits & Crystallization Kinetics
 Transport occurs across two regimes toggleable by the user:
 
 #### 💧 Infinite Dilution Mode
@@ -86,7 +107,7 @@ D_{\text{eff}}(x, y) = \frac{D_{\text{base}}(x, y)}{1 + r_{\text{cake}} \cdot (C
 
 ---
 
-### 4. Molecular Weight, Hydrodynamic Radius & Perrin Shape Factors
+### 5. Molecular Weight, Hydrodynamic Radius & Perrin Shape Factors
 Solute size is determined by equivalent spherical radius $R_{\text{eq}}$ derived from molecular weight ($MW$ in Da):
 
 $$R_{\text{eq}} = 0.066 \cdot (MW)^{1/3} \quad [\text{nm}]$$
@@ -104,7 +125,7 @@ $$r_h = R_{\text{eq}} \cdot f_{\text{shape}} \cdot (1 + 0.18 \cdot \text{Hydrati
 
 ---
 
-### 5. Temperature Scaling (Arrhenius Equation)
+### 6. Temperature Scaling (Arrhenius Equation)
 Aqueous self-diffusion $D_{\text{water}}(T)$ scales with temperature $T$ relative to reference temperature $T_0 = 298.15\text{ K}$ ($25^\circ\text{C}$):
 
 $$D_{\text{water}}(T) = D_0 \cdot \exp\left(-\frac{E_a}{R T} + \frac{E_a}{R T_0}\right)$$
@@ -113,7 +134,7 @@ where $E_a / R \approx 2180\text{ K}$, scaling $D_{\text{water}}$ from $2.30 \ti
 
 ---
 
-### 6. Hydrophobic Membrane Core Diffusion & Effective Permeability
+### 7. Hydrophobic Membrane Core Diffusion & Effective Permeability
 Diffusion within hydrocarbon acyl chains $D_{\text{mem}}$ incorporates steric free-volume hindrance ($\gamma_{\text{mem}} \approx 1.6 \times 10^{-4}$), membrane affinity, fluidity $\eta$, lipid order parameter $S$, and solute shape:
 
 ```math
@@ -127,7 +148,7 @@ D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \tex
 
 ---
 
-### 7. Model Fidelity: Exact Physics vs. Phenomenological Models
+### 8. Model Fidelity: Exact Physics vs. Phenomenological Models
 To keep scientific boundaries transparent for both instructors and researchers, the simulator separates exact transport equations from didactically calibrated phenomenological submodels:
 
 | Component | Category | Basis & Role in Simulator |
@@ -146,7 +167,7 @@ To keep scientific boundaries transparent for both instructors and researchers, 
 
 ---
 
-### 8. Numerical Verification vs. Educational Validation (`npm run benchmark`)
+### 9. Numerical Verification vs. Educational Validation (`npm run benchmark`)
 - **Software & Numerical Verification (Automated, Quantitative):** The finite-volume tridiagonal ADI solver is verified on every commit against exact analytical solutions and physical invariants via `node scripts/benchmark-analytical.js` and the automated CI test suite (`tests/physics.test.js`):
 
 | Verification Check | Analytical Target | Numerical Result | Relative Error |
@@ -155,7 +176,8 @@ To keep scientific boundaries transparent for both instructors and researchers, 
 | **Steady-state permeability $P_{\text{num}}$** ($K \in [0.15, 15.0]$) | $P_{\text{Overton}} = K D_{\text{mem}} / d$ | Matches across $100\times$ span of $K$ | **$< 0.002\%$** |
 | **Crank lag time $\tau_{\text{lag}}$** (POPC $3.9\text{ nm}$, all $K$) | $66.06\;\mu\text{s}$ ($K$-independent) | $66.66\text{–}66.67\;\mu\text{s}$ | **$+0.91\%$** |
 | **Crank lag time $\tau_{\text{lag}}$** (DPPC Gel $4.8\text{ nm}$, $25^\circ\text{C}$) | $944.09\;\mu\text{s}$ | $952.48\;\mu\text{s}$ | **$+0.89\%$** |
-| **Closed-box Sturm–Liouville curve** ($t = 100\text{–}5000\;\mu\text{s}$) | Exact Crank / Carslaw–Jaeger | Matches Ibuprofen & Caffeine | **$< 0.3\%$** |
+| **Closed-box Sturm–Liouville curve** ($t = 100\text{–}5000\;\mu\text{s}$) | Exact Crank / Carslaw–Jaeger | Matches Ibuprofen & Caffeine (pH 7.4) | **$< 0.3\%$** |
+| **GI & Lysosomal Ion Trapping** (pH 2→7.4; 7.4→5) | Exact asymmetric Sturm–Liouville | $889.1\times$ (Ibuprofen) & $249.0\times$ (Propranolol) | **$0.00\%$** |
 | **Playback speed invariance** (`10 µs/s` – `100 ms/s`) | Invariant at $T = 300\;\mu\text{s}$ | Bit-identical across $10^4\times$ rates | **$0.0000\%$** |
 
 - **Pedagogical & Empirical Validation (In Progress):** An initial qualitative classroom deployment was conducted in December 2026 during an MSc lecture on *Thermodynamics and Transport Phenomena* (*Petroleum and Geoenergy Engineering*, Palacký University Olomouc). A formal quantitative Pre/Post concept-inventory study is prepared in [education/CLASSROOM_PILOT_30MIN_EN.md](education/CLASSROOM_PILOT_30MIN_EN.md) / [CZ](education/CLASSROOM_PILOT_30MIN_CZ.md) and has not yet been evaluated on a controlled student cohort.
@@ -166,7 +188,7 @@ To keep scientific boundaries transparent for both instructors and researchers, 
 
 To prevent misapplication outside its intended educational domain, users and instructors should note the following explicit boundaries:
 
-1. **Neutral / Effective Species Only (No pH/pKa Ionization Yet):** The current release (`v1.4.x`) models neutral or effective nonelectrolyte species and does not yet include Henderson–Hasselbalch acid–base ionization, $\log D(\text{pH})$ shifts, or electrostatic/Donnan membrane potentials. *(Explicit pH/pKa Henderson–Hasselbalch ionization and transmembrane ion trapping are planned for a future `v1.5.0` release.)*
+1. **pH-Partition Hypothesis (No Electrostatics / Donnan Potential):** Models Henderson–Hasselbalch acid–base ionization (neutral, weak acid, weak base, and diprotic zwitterion), $\log D(\text{pH})$, $S(\text{pH})$, and transmembrane ion trapping assuming only neutral/isoelectric species cross the hydrophobic lipid core ($K_{\text{ion}} = 0$), without transmembrane electrostatic potential $\Delta\psi$ or Donnan effects.
 2. **Homogeneous 3-Layer Slab Approximation:** The lipid bilayer is represented as a homogeneous hydrophobic slab between two aqueous reservoirs rather than continuous atomistic free-energy $\Delta G(z)$ and position-dependent diffusivity $D(z)$ profiles from molecular dynamics.
 3. **Damköhler-Scaled Crystallization Clock:** Crystallization rates ($k_{\text{cryst}}$ in $\text{ms}^{-1}$) are scaled to match the nanoscale bilayer transport timescale ($\text{Da} \sim 1$) so precipitation and cake resistance can be observed in real time alongside permeation; bulk pharmaceutical nucleation typically occurs over seconds to minutes.
 4. **Scope of the 1D `Analytical Ref` Overlay:** The exact 1D Crank–Overton closed-box overlay is valid strictly for homogeneous bilayers (without a 2D aqueous pore) in *Infinite Dilution* mode at $\chi_{AB} = 0$, and is automatically hidden when a transmembrane pore is active.
@@ -176,7 +198,7 @@ To prevent misapplication outside its intended educational domain, users and ins
 
 ## 🚀 Key Features & Highlights
 
-- **Classroom vs. Expert Modes & 1-Click Lab Scenarios**: Toggle between a streamlined **🎓 Classroom** view (with 1-click presets aligned directly to the 4 inquiry lab modules) and **🔬 Expert** mode exposing all 27 physicochemical parameters and persistent source/sink paint tools.
+- **Classroom vs. Expert Modes & 1-Click Lab Scenarios**: Toggle between a streamlined **🎓 Classroom** view (with 1-click presets aligned directly to the 5 inquiry lab modules, including pH-partitioning and GI/lysosomal ion trapping) and **🔬 Expert** mode exposing all physicochemical, ionization, geometry, and bilayer parameters plus persistent source/sink paint tools.
 - **Bilingual UI (EN / CZ)**: Zero-build client-side language toggle (`EN` default for international OER / JOSE; one-click `CZ` or `?lang=cz` URL parameter for Czech classrooms).
 - **Dual-Solute Simulation**: Simultaneous tracking and visualization of **Solute A (Blue, solid curve)** and **Solute B (Red, dashed curve for CVD accessibility)** with individual partition coefficients, hydrodynamic radii, and initial concentrations.
 - **Physical Regime Switch**: One-click toggle between **💧 Infinite Dilution Mode** (hiding inactive crystallization sliders) and **💎 Crystallization Mode**.
@@ -234,7 +256,7 @@ The simulator is designed for immediate classroom adoption (60–90 minute lectu
 │   ├── STUDENT_LAB_WORKSHEET.md    # Guided student inquiry worksheet (BCS case studies)
 │   └── INSTRUCTOR_TEACHING_GUIDE.md# Solution key, pedagogy guide & grading rubric
 ├── tests/
-│   └── physics.test.js             # Automated Node.js test suite (node:test, 19/19 suites passing)
+│   └── physics.test.js             # Automated Node.js test suite (node:test, 23/23 suites passing)
 ├── package.json                    # Node.js metadata, npm test & syntax check scripts
 ├── CITATION.cff                    # Citation metadata for academic tracking
 ├── CONTRIBUTING.md                 # Contribution guidelines
@@ -300,6 +322,12 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 7. **Paloncýová, M., Vávrová, K., Sovová, Ž., DeVane, R., Otyepka, M., & Berka, K. (2015).** *Structural Changes in Ceramide Bilayers Rationalize Increased Permeation through Stratum Corneum Models with Shorter Acyl Tails.* The Journal of Physical Chemistry B, 119(30), 9811–9819. [DOI: 10.1021/acs.jpcb.5b05522](https://doi.org/10.1021/acs.jpcb.5b05522)
    > *Molecular dynamics study linking lipid bilayer packing, acyl-chain structure, and free-energy barriers to molecular permeation across stratum corneum skin barrier models.*
 
+8. **Shore, P. A., Brodie, B. B., & Hogben, C. A. M. (1957).** *The gastric secretion of drugs: a pH partition hypothesis.* Journal of Pharmacology and Experimental Therapeutics, 119(3), 361–369. [DOI: 10.1016/s0022-3565(25)11878-8](https://doi.org/10.1016/s0022-3565%2825%2911878-8)
+   > Foundational pH-partition hypothesis describing acid–base ionization and transmembrane ion trapping across biological barriers.
+
+9. **Avdeef, A. (2012).** *Absorption and Drug Development: Solubility, Permeability, and Charge State.* 2nd Edition, John Wiley & Sons, Hoboken. [DOI: 10.1002/9781118286067](https://doi.org/10.1002/9781118286067)
+   > Experimental benchmark compilation for pH-dependent lipophilicity $\log D(\text{pH})$, intrinsic solubility $S_0$, zwitterions, and PAMPA/BLM membrane permeability.
+
 ---
 
 ## 🔬 Acknowledgments
@@ -321,7 +349,7 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 - **Maintainers & Governance:** Lead maintainer **Karel Berka** (`karel.berka@upol.cz`, `chemdatalab` organization) together with co-maintainers **Kateřina Storchmannová**, **Yevgen Yurenko**, **Václav Bazgier**, and **Jindřich Lněnička** (Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc). Bug reports, scientific feedback, and feature requests are tracked via [GitHub Issues](https://github.com/chemdatalab/2D-permeability-simulator/issues); pull requests require passing automated CI checks and transparent AI disclosure where applicable (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 - **Tested Environments:**
   - *Browsers:* Verified in modern desktop Chromium/Chrome, Edge, and Firefox (`≥ 1280×720` viewport, Light & Dark themes, EN & CZ localization, offline-safe fallback fonts).
-  - *Automated Verification:* GitHub Actions CI runs syntax checks, all 19 physics unit tests, and the analytical verification benchmark across **Ubuntu Linux and Windows** on **Node.js 22 & 24**.
+  - *Automated Verification:* GitHub Actions CI runs syntax checks, all 23 physics unit tests, and the 5-part analytical verification benchmark across **Ubuntu Linux and Windows** on **Node.js 22 & 24**.
 - **Versioning, Archival & Deprecation Policy:** Major and minor releases are archived via tagged GitHub Releases and Zenodo DOI snapshots. If active feature development concludes, the repository will be explicitly marked as *Archived (read-only)* while remaining runnable indefinitely in any browser or offline checkout with zero external backend services.
 
 ---
