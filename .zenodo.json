@@ -1,0 +1,50 @@
+{
+  "title": "2D-Permeability-Simulator: An Interactive Web-Based Simulator for Teaching Membrane Permeability, Dual-Solute Diffusion, and Crystallization Kinetics",
+  "upload_type": "software",
+  "description": "An open-source, zero-install, browser-based 2D dual-solute reaction-diffusion simulator and open educational resource (OER) package for teaching passive membrane permeability, Overton's solubility-diffusion rule, Henderson-Hasselbalch pH/pKa ionization (weak acids, weak bases, diprotic zwitterions), transmembrane ion trapping, pH-dependent solubility S(pH), crystallization kinetics, and surface cake-layer resistance across lipid bilayers. Includes isolated K and D minisimulators, bilingual EN/CZ interface, exact 1D Crank/Overton analytical benchmarks, 23 automated unit tests, and CC-BY-4.0 inquiry worksheets. Live app: https://chemdatalab.github.io/2D-permeability-simulator/",
+  "creators": [
+    {
+      "name": "Storchmannová, Kateřina",
+      "affiliation": "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic",
+      "orcid": "0000-0003-0285-6948"
+    },
+    {
+      "name": "Yurenko, Yevgen",
+      "affiliation": "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic",
+      "orcid": "0009-0003-9252-4791"
+    },
+    {
+      "name": "Bazgier, Václav",
+      "affiliation": "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic",
+      "orcid": "0000-0003-3393-3010"
+    },
+    {
+      "name": "Lněnička, Jindřich",
+      "affiliation": "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic",
+      "orcid": "0009-0002-1411-727X"
+    },
+    {
+      "name": "Berka, Karel",
+      "affiliation": "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic",
+      "orcid": "0000-0001-9472-2589"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "membrane permeability",
+    "biophysics",
+    "physical chemistry education",
+    "biopharmaceutics",
+    "pharmacokinetics",
+    "Fickian diffusion",
+    "Overton rule",
+    "chemical potential",
+    "Henderson-Hasselbalch",
+    "pH-partitioning",
+    "ion trapping",
+    "zwitterion",
+    "crystallization kinetics",
+    "open educational resources"
+  ],
+  "notes": "Software code is licensed under MIT; educational materials in education/ are licensed under CC-BY-4.0. Supported by the Czech Science Foundation (GAČR, grant no. 24-11986S), ELIXIR-CZ research infrastructure (MŠMT project no. LM2023055), Palacký University Olomouc (IGA_PrF_2026_002), and Google through complimentary access to Google Antigravity Ultra (Gemini); independently cross-checked with Claude Opus 5.0 and verified by the authors."
+}

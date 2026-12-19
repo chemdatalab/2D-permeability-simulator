@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software in your research or teaching, please cite it as below."
-title: "2D-Permeability-Simulator: An Interactive Web-Based Simulator for Membrane Permeability, Dual-Solute Diffusion, and Crystallization Kinetics"
+title: "2D-Permeability-Simulator: An Interactive Web-Based Simulator for Teaching Membrane Permeability, Dual-Solute Diffusion, and Crystallization Kinetics"
 version: 1.5.0
 date-released: 2026-12-19
 url: "https://chemdatalab.github.io/2D-permeability-simulator/"
@@ -42,3 +42,8 @@ keywords:
   - chemical potential
   - crystallization kinetics
   - Overton rule
+  - Henderson-Hasselbalch
+  - pH-partitioning
+  - ion trapping
+  - zwitterion
+  - open educational resources
