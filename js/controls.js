@@ -5,7 +5,7 @@
  * PointerEvent canvas painting, and clean single-schema CSV exports.
  */
 
-import { SOLUTE_PRESETS, LIPID_PRESETS, LAB_SCENARIOS, SPEED_RANGE } from './presets.js';
+import { SOLUTE_PRESETS, LIPID_PRESETS, LAB_SCENARIOS, SPEED_RANGE, PH_PRESETS } from './presets.js';
 
 export class ControlsManager {
   constructor(physics, render, charts, i18n, onStateChange) {
@@ -77,6 +77,7 @@ export class ControlsManager {
   syncRegimeUI() {
     const regimeMode = this.physics.params.regime;
     document.documentElement.setAttribute('data-regime', regimeMode);
+    document.documentElement.setAttribute('data-ionization', this.physics.params.ionizationEnabled ? 'on' : 'off');
 
     const btnDilute = document.getElementById('btn-regime-dilute');
     const btnCryst = document.getElementById('btn-regime-cryst');
@@ -315,6 +316,7 @@ export class ControlsManager {
 
       this.bindSlider(`slider-${pfx}-sat`, `val-${pfx}-sat`, (v) => {
         spec().solubilityLimit = parseFloat(v);
+        this.syncSlidersFromPhysics();
         this.render.updateLegend();
       }, (v) => `${parseFloat(v).toFixed(2)} mM`);
 
@@ -328,11 +330,55 @@ export class ControlsManager {
       });
 
       this.bindSlider(`slider-${pfx}-partition`, `val-${pfx}-partition`, (v) => {
-        spec().partitionK = parseFloat(v);
+        const logK = parseFloat(v);
+        spec().partitionK = Math.pow(10, logK);
         this.physics.rebuildDiffusionMap();
         this.physics.updatePotentialFromConcentration();
+        this.syncSlidersFromPhysics();
         this.render.updateLegend();
-      });
+      }, (v) => `${parseFloat(v) >= 0 ? '+' : ''}${parseFloat(v).toFixed(2)}`);
+
+      // Ionization type & pKa / pKa2 controls
+      const selIon = document.getElementById(`select-${pfx}-iontype`);
+      if (selIon) {
+        selIon.addEventListener('change', (e) => {
+          const s = spec();
+          s.ionType = e.target.value;
+          if (s.ionType === 'zwitterion' && (s.pKa2 === undefined || s.pKa2 <= s.pKa + 0.5)) {
+            s.pKa = Math.min(s.pKa, 4.0);
+            s.pKa2 = Math.max(s.pKa + 3.0, 8.0);
+          }
+          this.physics.rebuildDiffusionMap();
+          this.physics.updatePotentialFromConcentration();
+          this.syncSlidersFromPhysics();
+          this.render.updateLegend();
+          this.notifyChange();
+        });
+      }
+
+      this.bindSlider(`slider-${pfx}-pka`, `val-${pfx}-pka`, (v) => {
+        const s = spec();
+        s.pKa = parseFloat(v);
+        if (s.ionType === 'zwitterion' && s.pKa2 < s.pKa + 0.5) {
+          s.pKa2 = Math.min(13.0, s.pKa + 0.5);
+        }
+        this.physics.rebuildDiffusionMap();
+        this.physics.updatePotentialFromConcentration();
+        this.syncSlidersFromPhysics();
+        this.render.updateLegend();
+      }, (v) => `pKa ${parseFloat(v).toFixed(2)}`);
+
+      this.bindSlider(`slider-${pfx}-pka2`, `val-${pfx}-pka2`, (v) => {
+        const s = spec();
+        s.pKa2 = parseFloat(v);
+        if (s.pKa2 < s.pKa + 0.5) {
+          s.pKa = Math.max(1.0, s.pKa2 - 0.5);
+        }
+        this.physics.rebuildDiffusionMap();
+        this.physics.updatePotentialFromConcentration();
+        this.syncSlidersFromPhysics();
+        this.render.updateLegend();
+      }, (v) => `${parseFloat(v).toFixed(2)}`);
 
       this.bindSlider(`slider-${pfx}-radius`, `val-${pfx}-radius`, (v) => {
         spec().radiusNm = parseFloat(v);
@@ -403,6 +449,72 @@ export class ControlsManager {
       this.physics.params.interactAB = parseFloat(v);
       this.physics.rebuildDiffusionMap();
     }, (v) => this.formatChiLabel(parseFloat(v)));
+
+    // 6b. Aqueous pH & Henderson–Hasselbalch Ionization Controls
+    const onPHChange = () => {
+      this.physics.rebuildDiffusionMap();
+      this.physics.updatePotentialFromConcentration();
+      this.syncSlidersFromPhysics();
+      this.render.updateLegend();
+      this.notifyChange();
+    };
+
+    const chkIon = document.getElementById('chk-ionization');
+    if (chkIon) {
+      chkIon.addEventListener('change', (e) => {
+        this.physics.params.ionizationEnabled = e.target.checked;
+        this.syncRegimeUI();
+        onPHChange();
+      });
+    }
+
+    const chkPhLink = document.getElementById('chk-ph-link');
+    if (chkPhLink) {
+      chkPhLink.addEventListener('change', (e) => {
+        this.physics.params.pHLinked = e.target.checked;
+        if (e.target.checked) {
+          this.physics.params.pHReceiver = this.physics.params.pHDonor;
+        }
+        onPHChange();
+      });
+    }
+
+    this.bindSlider('slider-ph-donor', 'val-ph-donor', (v) => {
+      const ph = parseFloat(v);
+      this.physics.params.pHDonor = ph;
+      if (this.physics.params.pHLinked) {
+        this.physics.params.pHReceiver = ph;
+      }
+      this.physics.rebuildDiffusionMap();
+      this.physics.updatePotentialFromConcentration();
+      this.syncSlidersFromPhysics();
+      this.render.updateLegend();
+    }, (v) => parseFloat(v).toFixed(1));
+
+    this.bindSlider('slider-ph-receiver', 'val-ph-receiver', (v) => {
+      const ph = parseFloat(v);
+      this.physics.params.pHReceiver = ph;
+      if (Math.abs(ph - this.physics.params.pHDonor) > 0.05) {
+        this.physics.params.pHLinked = false;
+      }
+      this.physics.rebuildDiffusionMap();
+      this.physics.updatePotentialFromConcentration();
+      this.syncSlidersFromPhysics();
+      this.render.updateLegend();
+    }, (v) => parseFloat(v).toFixed(1));
+
+    document.querySelectorAll('.btn-ph-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = PH_PRESETS[btn.dataset.phPreset];
+        if (!preset) return;
+        this.physics.params.ionizationEnabled = true;
+        this.physics.params.pHDonor = preset.pHDonor;
+        this.physics.params.pHReceiver = preset.pHReceiver;
+        this.physics.params.pHLinked = preset.pHLinked;
+        this.syncRegimeUI();
+        onPHChange();
+      });
+    });
 
     // 7. Lipid Membrane Composition Presets
     const selLipid = document.getElementById('select-lipid-preset');
@@ -776,11 +888,41 @@ export class ControlsManager {
       const selType = document.getElementById(`select-${pfx}-type`);
       if (selType && s.presetKey) selType.value = s.presetKey;
 
+      const ion = this.physics.getSoluteIonizationState(s);
+      const selIon = document.getElementById(`select-${pfx}-iontype`);
+      if (selIon) selIon.value = s.ionType || 'neutral';
+
+      const pkaSlider = document.getElementById(`slider-${pfx}-pka`);
+      const pkaBadge = document.getElementById(`val-${pfx}-pka`);
+      const rowPka2 = document.getElementById(`row-${pfx}-pka2`);
+      const isNeut = (s.ionType || 'neutral') === 'neutral';
+      const isZwit = s.ionType === 'zwitterion';
+      if (pkaSlider) {
+        pkaSlider.value = s.pKa !== undefined ? s.pKa : 7.0;
+        pkaSlider.disabled = isNeut;
+        pkaSlider.style.opacity = isNeut ? '0.4' : '1';
+      }
+      if (pkaBadge) {
+        if (isNeut) pkaBadge.textContent = this.i18n.lang === 'cz' ? 'Neutrální' : 'Neutral';
+        else if (isZwit) pkaBadge.textContent = `pKa₁ ${(s.pKa ?? 2.9).toFixed(2)}`;
+        else pkaBadge.textContent = `pKa ${(s.pKa ?? 7.0).toFixed(2)}`;
+      }
+      if (rowPka2) rowPka2.classList.toggle('hidden', !isZwit);
+      setVal(`slider-${pfx}-pka2`, `val-${pfx}-pka2`, s.pKa2 !== undefined ? s.pKa2 : 9.0, (s.pKa2 !== undefined ? s.pKa2 : 9.0).toFixed(2));
+
       setVal(`slider-${pfx}-conc`, `val-${pfx}-conc`, s.initialConc, `${s.initialConc.toFixed(1)} mM`);
-      setVal(`slider-${pfx}-sat`, `val-${pfx}-sat`, s.solubilityLimit || 1.2, `${(s.solubilityLimit || 1.2).toFixed(2)} mM`);
+      const s0Val = s.solubilityLimit !== undefined ? s.solubilityLimit : 1.0;
+      const satBadgeTxt = (ion.enabled && ion.ionType !== 'neutral' && ion.satDonor > s0Val * 1.05)
+        ? `S₀=${s0Val.toFixed(2)} → ${ion.satDonor >= 10 ? ion.satDonor.toFixed(1) : ion.satDonor.toFixed(2)} mM`
+        : `${s0Val.toFixed(2)} mM`;
+      setVal(`slider-${pfx}-sat`, `val-${pfx}-sat`, s0Val, satBadgeTxt);
       setVal(`slider-${pfx}-crystrate`, `val-${pfx}-crystrate`, s.crystRate !== undefined ? s.crystRate : 2.5, `${(s.crystRate !== undefined ? s.crystRate : 2.5).toFixed(1)} ms⁻¹`);
       setVal(`slider-${pfx}-fouling`, `val-${pfx}-fouling`, s.foulingFactor !== undefined ? s.foulingFactor : 0.6, (s.foulingFactor !== undefined ? s.foulingFactor : 0.6).toFixed(2));
-      setVal(`slider-${pfx}-partition`, `val-${pfx}-partition`, s.partitionK, s.partitionK.toFixed(2));
+
+      const logK = Math.max(-2.0, Math.min(4.0, Math.log10(Math.max(0.01, s.partitionK))));
+      const dEffStr = ion.D_donor >= 100 ? ion.D_donor.toFixed(0) : (ion.D_donor >= 10 ? ion.D_donor.toFixed(1) : ion.D_donor.toFixed(2));
+      const logKFormatted = `${logK >= 0 ? '+' : ''}${logK.toFixed(2)} (D=${dEffStr})`;
+      setVal(`slider-${pfx}-partition`, `val-${pfx}-partition`, logK.toFixed(2), logKFormatted);
       setVal(`slider-${pfx}-radius`, `val-${pfx}-radius`, rh, `${rh.toFixed(2)} nm`);
       setVal(`slider-${pfx}-aspect`, `val-${pfx}-aspect`, s.aspectRatio || 1.0, `${this.formatShapeLabel(s.soluteShape)} (p=${(s.aspectRatio || 1.0).toFixed(1)})`);
       setVal(`slider-${pfx}-hydration`, `val-${pfx}-hydration`, s.hydration || 0, (s.hydration || 0).toFixed(2));
@@ -805,12 +947,28 @@ export class ControlsManager {
     setVal('slider-fluidity', 'val-fluidity', p.fluidity, p.fluidity.toFixed(2));
     setVal('slider-thickness', 'val-thickness', p.thicknessNm, `${p.thicknessNm.toFixed(1)} nm`);
 
+    const chkIon = document.getElementById('chk-ionization');
+    if (chkIon) chkIon.checked = Boolean(p.ionizationEnabled);
+    const chkPhLink = document.getElementById('chk-ph-link');
+    if (chkPhLink) chkPhLink.checked = Boolean(p.pHLinked);
+    const phD = p.pHDonor !== undefined ? p.pHDonor : 7.4;
+    const phR = p.pHReceiver !== undefined ? p.pHReceiver : 7.4;
+    setVal('slider-ph-donor', 'val-ph-donor', phD, phD.toFixed(1));
+    setVal('slider-ph-receiver', 'val-ph-receiver', phR, phR.toFixed(1));
+
+    document.querySelectorAll('.btn-ph-preset').forEach((btn) => {
+      const pr = PH_PRESETS[btn.dataset.phPreset];
+      const match = pr && Math.abs(pr.pHDonor - phD) < 0.05 && Math.abs(pr.pHReceiver - phR) < 0.05;
+      btn.classList.toggle('active', Boolean(match));
+    });
+
     const chkChannel = document.getElementById('chk-channel');
     if (chkChannel) chkChannel.checked = p.hasChannel;
   }
 
   updateMetricsUI() {
     const metrics = this.physics.getCalculatedMetrics();
+    const p = this.physics.params;
 
     const setElemText = (id, text) => {
       const el = document.getElementById(id);
@@ -819,12 +977,28 @@ export class ControlsManager {
 
     setElemText('val-metrics-temp', metrics.tempC);
     setElemText('val-metrics-chi', metrics.interactAB);
+    const phD = (p.pHDonor ?? 7.4).toFixed(1);
+    const phR = (p.pHReceiver ?? 7.4).toFixed(1);
+    const phHeader = !p.ionizationEnabled
+      ? (this.i18n.lang === 'cz' ? 'bez ionizace' : 'no pH')
+      : (phD === phR ? `pH ${phD}` : `pH ${phD}→${phR}`);
+    setElemText('val-metrics-ph', phHeader);
+
+    const anyAsym = metrics.soluteA.isAsymmetric || metrics.soluteB.isAsymmetric;
+    const trapRow = document.getElementById('row-trap-ratio');
+    if (trapRow) trapRow.classList.toggle('hidden', !anyAsym);
+
+    const poreWarn = document.getElementById('pore-asym-warning');
+    if (poreWarn) poreWarn.classList.toggle('hidden', !(p.hasChannel && anyAsym));
 
     // Solute A metrics
     setElemText('m-dwat-A', `${metrics.soluteA.dWaterCm2s} cm²/s`);
     setElemText('m-dmem-A', `${metrics.soluteA.dMemCm2s} cm²/s`);
     setElemText('m-P-A', `${metrics.soluteA.P_str} cm/s`);
     setElemText('m-logK-A', metrics.soluteA.logK_str);
+    setElemText('m-logD-A', metrics.soluteA.logD_str);
+    setElemText('m-f0-A', metrics.soluteA.isAsymmetric ? `${metrics.soluteA.f0DonorPct} → ${metrics.soluteA.f0RecPct}` : metrics.soluteA.f0DonorPct);
+    setElemText('m-trap-A', metrics.soluteA.trapRatioStr);
     setElemText('m-logP-A', metrics.soluteA.logP_str);
     setElemText('m-sat-A', `${metrics.soluteA.solubilityLimit} mM`);
     setElemText('m-precip-A', `${metrics.soluteA.precipPct} %`);
@@ -835,6 +1009,9 @@ export class ControlsManager {
     setElemText('m-dmem-B', `${metrics.soluteB.dMemCm2s} cm²/s`);
     setElemText('m-P-B', `${metrics.soluteB.P_str} cm/s`);
     setElemText('m-logK-B', metrics.soluteB.logK_str);
+    setElemText('m-logD-B', metrics.soluteB.logD_str);
+    setElemText('m-f0-B', metrics.soluteB.isAsymmetric ? `${metrics.soluteB.f0DonorPct} → ${metrics.soluteB.f0RecPct}` : metrics.soluteB.f0DonorPct);
+    setElemText('m-trap-B', metrics.soluteB.trapRatioStr);
     setElemText('m-logP-B', metrics.soluteB.logP_str);
     setElemText('m-sat-B', `${metrics.soluteB.solubilityLimit} mM`);
     setElemText('m-precip-B', `${metrics.soluteB.precipPct} %`);

@@ -110,10 +110,12 @@ export class RenderEngine {
   getSoluteReferenceMax(soluteKey = 'A') {
     const { params } = this.physics;
     const spec = soluteKey === 'B' ? params.soluteB : params.soluteA;
+    const ion = this.physics.getSoluteIonizationState(spec);
     const c0 = spec.initialConc || 1.0;
-    const sat = params.regime === 'crystallization' ? (spec.solubilityLimit || c0) : c0;
-    const effAqueousMax = Math.max(c0, sat);
-    const maxPartitioned = effAqueousMax * Math.max(1.0, Math.min(3.5, spec.partitionK || 1.0));
+    const effSat = params.regime === 'crystallization' ? Math.min(ion.satDonor, c0 * 2.0) : c0;
+    const effAqueousMax = Math.max(c0, effSat);
+    const effPart = Math.max(1.0, Math.min(3.5, Math.max(ion.D_donor, ion.D_receiver)));
+    const maxPartitioned = effAqueousMax * effPart;
     return Math.max(0.5, maxPartitioned);
   }
 
@@ -133,6 +135,7 @@ export class RenderEngine {
     }
 
     this.renderChannelOverlay();
+    this.renderPHBadges();
     this.renderPersistentSourcesSinks();
     this.dirty = false;
   }
@@ -445,9 +448,63 @@ export class RenderEngine {
       } else {
         this.ctx.drawImage(sprite, cx - drawSize / 2, cy - drawSize / 2, drawSize, drawSize);
       }
+
+      // Subtle charge halo for ionized aqueous particles (- anion, + cation, ± zwitterion)
+      if (p.chargeState && p.chargeState !== '0') {
+        this.ctx.save();
+        this.ctx.strokeStyle = p.chargeState === '-' ? 'rgba(56, 189, 248, 0.85)'
+          : (p.chargeState === '+' ? 'rgba(251, 191, 36, 0.85)' : 'rgba(192, 132, 252, 0.85)');
+        this.ctx.lineWidth = 1.1;
+        this.ctx.beginPath();
+        this.ctx.arc(cx, cy, baseR + 1.5, 0, Math.PI * 2);
+        this.ctx.stroke();
+        this.ctx.restore();
+      }
     }
 
     this.ctx.restore();
+  }
+
+  renderPHBadges() {
+    const p = this.physics.params;
+    if (!p.ionizationEnabled) return;
+    const phD = (p.pHDonor ?? 7.4).toFixed(1);
+    const phR = (p.pHReceiver ?? 7.4).toFixed(1);
+
+    const drawPill = (x, y, text, phNum, alignRight = false) => {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.font = '600 10.5px JetBrains Mono, monospace';
+      const padX = 7;
+      const w = ctx.measureText(text).width + padX * 2;
+      const h = 19;
+      const rx = alignRight ? x - w : x;
+      const tint = phNum < 5.8 ? 'rgba(245, 158, 11, 0.28)'
+        : (phNum > 8.2 ? 'rgba(139, 92, 246, 0.28)' : 'rgba(14, 165, 233, 0.22)');
+      const border = phNum < 5.8 ? 'rgba(251, 191, 36, 0.65)'
+        : (phNum > 8.2 ? 'rgba(167, 139, 250, 0.65)' : 'rgba(56, 189, 248, 0.55)');
+
+      ctx.fillStyle = 'rgba(6, 10, 22, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(rx, y, w, h, 4);
+      ctx.fill();
+      ctx.fillStyle = tint;
+      ctx.fill();
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f1f5f9';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, rx + padX, y + h / 2 + 0.5);
+      ctx.restore();
+    };
+
+    const donorLbl = this.i18n ? this.i18n.t('canvas_ph_donor', { ph: phD }) : `Donor pH ${phD}`;
+    const recLbl = this.i18n ? this.i18n.t('canvas_ph_rec', { ph: phR }) : `Receiver pH ${phR}`;
+    drawPill(10, 10, donorLbl, parseFloat(phD), false);
+    drawPill(this.width - 10, 10, recLbl, parseFloat(phR), true);
   }
 
   renderMicroView() {

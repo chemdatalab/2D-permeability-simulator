@@ -33,6 +33,7 @@ function measureConstantBoundary(K, lipidPreset = 'popc', thicknessNm = null) {
   sim.params.tempC = lp.tempC;
   sim.params.thicknessNm = thicknessNm !== null ? thicknessNm : lp.thicknessNm;
 
+  sim.params.soluteA.ionType = 'neutral';
   sim.params.soluteA.partitionK = K;
   sim.params.soluteA.initialConc = 1.0;
   sim.resetFields();
@@ -145,26 +146,29 @@ test('4. Strict mass conservation in closed domain (Infinite Dilution)', () => {
   assert.ok(deltaB < 0.001, `Solute B mass diverged by ${deltaB.toFixed(6)}%`);
 });
 
-test('5. Partition jump condition, chemical potential, and log10(K) vs log10(P_eff) separation', () => {
+test('5. Partition jump condition, chemical potential, and log10(K0) / log10(D) vs log10(P_eff) separation', () => {
   const sim = new PhysicsEngine(80, 20);
   sim.params.regime = 'infinite_dilution';
   sim.resetFields();
 
-  assert.equal(sim.params.soluteA.partitionK, 3.05);
+  // Default Ibuprofen (acid, pKa 4.45, logP +3.50 -> K0 = 3162.28) at physiological pH 7.4 -> D(7.4) ≈ 3.54
+  assert.ok(Math.abs(sim.params.soluteA.partitionK - 3162.28) < 1e-2);
+  const ionA = sim.getSoluteIonizationState(sim.params.soluteA);
   const donorIdx = 5 * sim.nx + 5;
   assert.equal(sim.u_A[donorIdx], sim.C_A[donorIdx]);
 
-  // Advance 50 us and check C_mem / u_mem === K
+  // Advance 50 us and check C_mem / u_mem === D(7.4) (symmetric pH -> kMem = f0 * K0 = D_donor)
   sim.advanceTo(5e-5);
   const memIdx = 10 * sim.nx + sim.memStart;
   assert.ok(sim.C_A[memIdx] > 0, 'Solute A should enter the membrane');
-  assert.ok(Math.abs(sim.C_A[memIdx] / sim.u_A[memIdx] - 3.05) < 1e-9, 'C_mem / u_mem must equal K');
+  assert.ok(Math.abs(sim.C_A[memIdx] / sim.u_A[memIdx] - ionA.D_donor) < 1e-9, 'C_mem / u_mem must equal D(pH)');
 
   const metrics = sim.getCalculatedMetrics();
-  assert.ok(Math.abs(metrics.soluteA.logK_val - Math.log10(3.05)) < 1e-4, 'logK must equal log10(K)');
-  assert.ok(metrics.soluteA.logK_val > 0, 'Lipophilic Ibuprofen must have positive log10(K)');
+  assert.ok(Math.abs(metrics.soluteA.logK_val - 3.50) < 1e-2, 'logK must equal intrinsic logP (+3.50)');
+  assert.ok(Math.abs(metrics.soluteA.logD_val - Math.log10(ionA.D_donor)) < 1e-4, 'logD must equal log10(D(7.4))');
+  assert.ok(metrics.soluteA.logD_val > 0 && metrics.soluteA.logD_val < 1.0, 'Ibuprofen logD(7.4) must be ~+0.55');
   assert.ok(metrics.soluteA.logP_val < 0, 'Effective permeability P_eff in cm/s must have negative log10(P_eff)');
-  assert.ok(metrics.soluteB.logK_val < 0, 'Hydrophilic Caffeine must have negative log10(K)');
+  assert.ok(metrics.soluteB.logK_val < 0, 'Neutral Caffeine must have negative log10(K0) = -0.07');
 });
 
 test('6. Crystallization kinetics, cake fouling, and total mass conservation across regime switch', () => {
@@ -213,7 +217,10 @@ test('7. Deterministic scenario switching has zero state leakage', () => {
   assert.equal(sim.params.lipidPreset, 'popc');
   assert.equal(sim.params.order, 0.60);
   assert.equal(sim.params.fluidity, 0.55);
-  assert.equal(sim.params.soluteA.partitionK, 3.05);
+  assert.equal(sim.params.pHDonor, 7.4);
+  assert.equal(sim.params.pHReceiver, 7.4);
+  assert.equal(sim.params.soluteA.ionType, 'acid');
+  assert.ok(Math.abs(sim.params.soluteA.partitionK - 3162.28) < 1e-2);
 
   for (const id of Object.keys(LAB_SCENARIOS)) {
     sim.applyScenario(id);
@@ -350,7 +357,7 @@ test('15. Closed-box PDE agrees with exact Crank/Carslaw-Jaeger analytical solut
       const errB = Math.abs(fh.concB - anaB.conc) / anaB.conc * 100;
       assert.ok(errB < 1.0, `At t=${tUs}us, Solute B num=${fh.concB} vs ana=${anaB.conc} (${errB.toFixed(2)}%)`);
     }
-    assert.ok(fh.concA > fh.concB * 10, `Lipophilic Ibuprofen (${fh.concA}) must permeate much faster than hydrophilic Caffeine (${fh.concB})`);
+    assert.ok(fh.concA > fh.concB * 2.5, `Lipophilic Ibuprofen (${fh.concA}) must permeate much faster than Caffeine (${fh.concB}) at pH 7.4`);
   }
 });
 
@@ -577,5 +584,192 @@ test('19. Extreme slider bounds stability, mass conservation, and sub-microsecon
     });
   });
   assert.ok(poreMetrics.soluteA.lagTimePhys.endsWith('ns'), `Expected ns lag time in thin hot pore, got ${poreMetrics.soluteA.lagTimePhys}`);
+});
+
+test('20. Henderson–Hasselbalch ionization identities (neutral, weak acid, weak base, zwitterion) and logD(pH)', () => {
+  const sim = new PhysicsEngine(60, 10);
+
+  // Neutral: always 1
+  assert.equal(sim.computeNeutralFraction('neutral', 4.5, 2.0), 1.0);
+  assert.equal(sim.computeNeutralFraction('neutral', 4.5, 11.0), 1.0);
+
+  // Weak acid: f0 = 0.5 at pH = pKa; ~1 below; ~1/(1+10^(pH-pKa)) above
+  assert.ok(Math.abs(sim.computeNeutralFraction('acid', 4.45, 4.45) - 0.5) < 1e-12);
+  assert.ok(sim.computeNeutralFraction('acid', 4.45, 2.0) > 0.995);
+  const fIbu74 = sim.computeNeutralFraction('acid', 4.45, 7.4);
+  assert.ok(Math.abs(fIbu74 - 1 / (1 + Math.pow(10, 2.95))) < 1e-12);
+
+  // Weak base: f0 = 0.5 at pH = pKa; ~1 above; ionized below
+  assert.ok(Math.abs(sim.computeNeutralFraction('base', 7.9, 7.9) - 0.5) < 1e-12);
+  assert.ok(sim.computeNeutralFraction('base', 7.9, 10.5) > 0.995);
+  assert.ok(sim.computeNeutralFraction('base', 7.9, 2.0) < 1e-5);
+
+  // Zwitterion (Cetirizine pKa1 = 2.9, pKa2 = 8.0, pI = 5.45): bell-shaped curve
+  const fZwitLow = sim.computeNeutralFraction('zwitterion', 2.9, 1.5, 8.0);
+  const fZwitPK1 = sim.computeNeutralFraction('zwitterion', 2.9, 2.9, 8.0);
+  const fZwitPI  = sim.computeNeutralFraction('zwitterion', 2.9, 5.45, 8.0);
+  const fZwitPK2 = sim.computeNeutralFraction('zwitterion', 2.9, 8.0, 8.0);
+  const fZwitHi  = sim.computeNeutralFraction('zwitterion', 2.9, 10.5, 8.0);
+  assert.ok(Math.abs(fZwitPK1 - 0.5) < 1e-4, `Expected f_iso ~0.5 at pKa1, got ${fZwitPK1}`);
+  assert.ok(Math.abs(fZwitPK2 - 0.5) < 1e-4, `Expected f_iso ~0.5 at pKa2, got ${fZwitPK2}`);
+  assert.ok(fZwitPI > 0.99 && fZwitPI > fZwitPK1 && fZwitPI > fZwitPK2, 'Zwitterion must peak at pI');
+  assert.ok(fZwitLow < 0.05 && fZwitHi < 0.01, 'Zwitterion drops at acidic & basic extremes');
+  assert.equal(sim.getDominantCharge('zwitterion', 2.9, 1.5, 8.0), '+');
+  assert.equal(sim.getDominantCharge('zwitterion', 2.9, 5.45, 8.0), '±');
+  assert.equal(sim.getDominantCharge('zwitterion', 2.9, 10.5, 8.0), '-');
+});
+
+test('21. Symmetric pH-dependent Overton permeability matches P_eff = f0(pH)*K0*D_mem/d (< 0.1% error) & pH-independent lag time', () => {
+  const measureAtPH = (ionType, pKa, K0, pH) => {
+    const sim = new PhysicsEngine(160, 10);
+    sim.params.regime = 'infinite_dilution';
+    sim.params.ionizationEnabled = true;
+    sim.params.pHDonor = pH;
+    sim.params.pHReceiver = pH;
+    sim.params.interactAB = 0.0;
+    sim.params.hasChannel = false;
+    sim.params.soluteA.ionType = ionType;
+    sim.params.soluteA.pKa = pKa;
+    sim.params.soluteA.partitionK = K0;
+    sim.params.soluteA.initialConc = 1.0;
+    sim.resetFields();
+
+    for (let y = 0; y < sim.ny; y++) {
+      for (let x = 0; x < sim.memStart; x++) {
+        const idx = y * sim.nx + x;
+        sim.mask_A[idx] = 0; sim.u_A[idx] = 1.0; sim.C_A[idx] = 1.0;
+      }
+      for (let x = sim.memEnd; x < sim.nx; x++) {
+        const idx = y * sim.nx + x;
+        sim.mask_A[idx] = 1; sim.u_A[idx] = 0.0; sim.C_A[idx] = 0.0;
+      }
+    }
+    const m = sim.getCalculatedMetrics().soluteA;
+    const targetT = 8.0 * m.lagTimeSec;
+    const dt = sim.fixedDt;
+    let Q = 0, prevJ = 0;
+    while (sim.time < targetT) {
+      sim.stepFixed(dt, true);
+      const J = sim.getMembraneExitFluxPhys('A');
+      Q += 0.5 * (prevJ + J) * dt;
+      prevJ = J;
+    }
+    return { P_ana: m.P_val, P_num: prevJ, tau_ana: m.lagTimeSec, tau_num: sim.time - Q / Math.max(1e-24, prevJ) };
+  };
+
+  // Weak acid Ibuprofen at pH 7.4 vs pH 6.4 (10x higher f0 -> ~10x higher P_eff, identical tau_lag)
+  const r74 = measureAtPH('acid', 4.45, 3162.28, 7.4);
+  const r64 = measureAtPH('acid', 4.45, 3162.28, 6.4);
+  const err74 = Math.abs(r74.P_num - r74.P_ana) / r74.P_ana * 100;
+  const err64 = Math.abs(r64.P_num - r64.P_ana) / r64.P_ana * 100;
+  assert.ok(err74 < 0.1, `Acid pH 7.4 P err ${err74.toFixed(3)}%`);
+  assert.ok(err64 < 0.1, `Acid pH 6.4 P err ${err64.toFixed(3)}%`);
+  assert.ok(Math.abs((r64.P_num / r74.P_num) - (r64.P_ana / r74.P_ana)) / (r64.P_ana / r74.P_ana) < 0.002);
+  assert.ok(Math.abs(r64.tau_num - r74.tau_num) / r74.tau_num < 0.01, 'Bilayer lag time must remain independent of pH');
+});
+
+test('22. Asymmetric GI & lysosomal ion trapping matches exact analytical Sturm-Liouville (< 0.5%) & 2D pore collapses trapping', () => {
+  // A. GI Ion Trapping: Ibuprofen (acid, pKa 4.45) Stomach pH 2.0 -> Blood pH 7.4
+  const gi = new PhysicsEngine(160, 10);
+  gi.applyScenario('lab_ion_trapping');
+  const m0A = totalMass(gi.C_A);
+  const m0B = totalMass(gi.C_B);
+  gi.advanceTo(2e-3);
+  const m1A = totalMass(gi.C_A);
+  const m1B = totalMass(gi.C_B);
+  const anaGI = gi.getAnalyticalReceiverAt('A', gi.time);
+  const fhGI = gi.fluxHistory[gi.fluxHistory.length - 1];
+  const profA = gi.getProfile1D('A');
+  const uProfA = gi.getPotentialProfile1D('A');
+  const ratioGI = profA[gi.nx - 5] / Math.max(1e-12, profA[5]);
+
+  assert.ok(Math.abs(m1A - m0A) / m0A * 100 < 0.001, 'GI Ibuprofen mass conservation failed');
+  assert.ok(Math.abs(m1B - m0B) / m0B * 100 < 0.001, 'GI Lidocaine mass conservation failed');
+  assert.ok(Math.abs(fhGI.concA - anaGI.conc) / anaGI.conc * 100 < 0.5, `GI analytical mismatch: num=${fhGI.concA} vs ana=${anaGI.conc}`);
+  assert.ok(ratioGI > 800 && ratioGI < 950, `Expected GI trap ratio ~889x, got ${ratioGI.toFixed(1)}x`);
+  assert.ok(Math.abs(uProfA[5] - uProfA[gi.nx - 5]) / Math.max(1e-9, uProfA[5]) < 0.02, 'u_display must equilibrate flat across asymmetric pH');
+  assert.ok(fhGI.concB < 1e-4, `Basic Lidocaine should be blocked in stomach pH 2.0, got ${fhGI.concB}`);
+
+  // B. Lysosomal Trapping: Propranolol (base, pKa 9.45) Blood pH 7.4 -> Lysosome pH 5.0
+  const lyso = new PhysicsEngine(160, 10);
+  lyso.applyScenario('lab_lysosome_trapping');
+  const lm0 = totalMass(lyso.C_A);
+  lyso.advanceTo(3e-3);
+  const lm1 = totalMass(lyso.C_A);
+  const anaLyso = lyso.getAnalyticalReceiverAt('A', lyso.time);
+  const fhLyso = lyso.fluxHistory[lyso.fluxHistory.length - 1];
+  const lProf = lyso.getProfile1D('A');
+  const ratioLyso = lProf[lyso.nx - 5] / Math.max(1e-12, lProf[5]);
+  assert.ok(Math.abs(lm1 - lm0) / lm0 * 100 < 0.001, 'Lysosome mass conservation failed');
+  assert.ok(Math.abs(fhLyso.concA - anaLyso.conc) / anaLyso.conc * 100 < 0.5, 'Lysosome analytical mismatch');
+  assert.ok(ratioLyso > 230 && ratioLyso < 265, `Expected lysosomal trap ratio ~249x, got ${ratioLyso.toFixed(1)}x`);
+
+  // C. Opening an aqueous 2D pore under asymmetric pH collapses ion trapping while conserving mass
+  const pore = new PhysicsEngine(80, 20);
+  pore.applyScenario('lab_lysosome_trapping');
+  pore.params.hasChannel = true;
+  pore.resetFields();
+  const pm0 = totalMass(pore.C_A);
+  pore.advanceTo(1e-4);
+  const pm1 = totalMass(pore.C_A);
+  const pProf = pore.getProfile1D('A');
+  const ratioPore = pProf[pore.nx - 5] / Math.max(1e-12, pProf[5]);
+  assert.ok(Math.abs(pm1 - pm0) / pm0 * 100 < 0.001, 'Asymmetric pH + 2D pore mass conservation failed');
+  assert.ok(ratioPore > 0.85 && ratioPore < 1.25, `2D pore must collapse ion trapping toward ~1x, got ${ratioPore.toFixed(2)}x`);
+});
+
+test('23. Henderson–Hasselbalch solubility S(pH) precipitation/redissolution & extreme |pH - pKa| = 11 stability', () => {
+  // A. Weak acid precipitation at acidic pH and live redissolution when raising pH to 7.4
+  const sim = new PhysicsEngine(60, 10);
+  sim.params.regime = 'crystallization';
+  sim.params.ionizationEnabled = true;
+  sim.params.pHDonor = 4.0;
+  sim.params.pHReceiver = 4.0;
+  sim.params.soluteA.ionType = 'acid';
+  sim.params.soluteA.pKa = 4.5;
+  sim.params.soluteA.partitionK = 3.0;
+  sim.params.soluteA.initialConc = 3.0;
+  sim.params.soluteA.solubilityLimit = 0.50; // S(4.0) = 0.66 mM << 3.0 mM -> precipitates!
+  sim.params.soluteA.crystRate = 6.0;
+  sim.params.soluteA.dissolRate = 8.0;
+  sim.resetFields();
+
+  const mass0 = totalMass(sim.C_A, sim.C_precip_A);
+  sim.advanceTo(3e-4);
+  const precipAcidic = totalMass(sim.C_precip_A);
+  assert.ok(precipAcidic > 0, 'Weak acid must precipitate when C0 > S(pH=4.0)');
+
+  // Raise pH to 7.4 -> S(7.4) = min(0.5 / 0.00126, 50) = 50 mM -> crystals redissolve!
+  sim.params.pHDonor = 7.4;
+  sim.params.pHReceiver = 7.4;
+  sim.rebuildDiffusionMap();
+  sim.updatePotentialFromConcentration();
+  sim.advanceTo(1.5e-3);
+  const precipBasic = totalMass(sim.C_precip_A);
+  const mass1 = totalMass(sim.C_A, sim.C_precip_A);
+  assert.ok(precipBasic < precipAcidic * 0.05, `Crystals must redissolve at pH 7.4 (${precipBasic} vs ${precipAcidic})`);
+  assert.ok(Math.abs(mass1 - mass0) / mass0 * 100 < 0.001, 'Total mass must be conserved during pH-triggered redissolution');
+
+  // B. Extreme |pH - pKa| = 11 stability check (no Float64 overflow / NaN)
+  const ext = new PhysicsEngine(60, 10);
+  ext.params.ionizationEnabled = true;
+  ext.params.pHDonor = 1.0;
+  ext.params.pHReceiver = 12.0;
+  ext.params.soluteA.ionType = 'acid';
+  ext.params.soluteA.pKa = 1.0;
+  ext.params.soluteA.partitionK = 10000;
+  ext.params.soluteB.ionType = 'zwitterion';
+  ext.params.soluteB.pKa = 2.0;
+  ext.params.soluteB.pKa2 = 11.0;
+  ext.params.soluteB.partitionK = 0.01;
+  ext.resetFields();
+  const em0 = totalMass(ext.C_A);
+  for (let i = 0; i < 30; i++) ext.stepFixed(ext.fixedDt);
+  const em1 = totalMass(ext.C_A);
+  assert.ok(Number.isFinite(em1) && Math.abs(em1 - em0) / em0 * 100 < 0.001, 'Extreme |pH - pKa| = 11 mass stability failed');
+  for (let i = 0; i < ext.C_A.length; i++) {
+    assert.ok(Number.isFinite(ext.C_A[i]) && ext.C_A[i] >= -1e-12);
+    assert.ok(Number.isFinite(ext.C_B[i]) && ext.C_B[i] >= -1e-12);
+  }
 });
 

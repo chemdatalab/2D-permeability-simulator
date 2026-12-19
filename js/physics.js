@@ -1,20 +1,25 @@
 /**
- * physics.js - 2D Membrane Diffusion & Permeability Physics Engine (Dual-Solute & Crystallization)
+ * physics.js - 2D Membrane Diffusion & Permeability Physics Engine
+ * (Dual-Solute, Henderson–Hasselbalch pH/pKa Ionization & Crystallization)
  *
- * Solves coupled mass-conserving finite-volume Fickian PDEs in partition-scaled concentration
- * u = C / K (aqueous-equivalent activity, monotonically linked to chemical potential via
- * μ = μ°_wat + RT ln u):
+ * Solves coupled mass-conserving finite-volume Fickian PDEs in normalized partition-scaled
+ * concentration u_tilde = C_free / kappa_tilde (monotonically linked to chemical potential via
+ * μ = μ°_donor + RT ln(u_display)):
  *
- *   K(x,y) * ∂u/∂t = ∇ · ( D_hat(x,y) ∇u ),    where  D_hat(x,y) = K(x,y) · D(x,y)
+ *   kappa_tilde(x,y) * ∂u_tilde/∂t = ∇ · ( D_hat(x,y) ∇u_tilde ),  D_hat = kappa_tilde · D
  *
- * Using an unconditionally stable, strictly mass-conserving implicit tridiagonal ADI solver
- * (Thomas algorithm with pre-allocated Float64Array buffers) driven by a fixed physical time step
- * `fixedDt` completely decoupled from animation playback speed (`speedMultiplier`).
+ * where local equilibrium capacity kappa(x,y) integrates Overton partitioning K_0 with
+ * Henderson–Hasselbalch acid-base ionization (neutral, weak acid, weak base, zwitterion):
+ *   - Donor water (pH_D):    kappa_D   = 1 / f_0(pH_D)
+ *   - Lipid core:            kappa_mem = K_0  (neutral/isoelectric form crosses hydrophobic core)
+ *   - Receiver water (pH_R): kappa_R   = 1 / f_0(pH_R)
+ * Normalized by kappa_ref = max(kappa_D, kappa_R, 1) to prevent Float64 overflow even at |pH - pKa| = 12.
  *
- * Physical spatial spacing Δx = d / N_mem maps grid units directly to physical centimeters,
- * ensuring quantitative agreement with Overton's steady-state permeability P = K·D_mem / d
- * and Crank's non-steady-state bilayer lag time τ_lag = d² / (6·D_mem) (for constant donor,
- * zero-concentration sink receiver, and initially solute-free homogeneous membrane).
+ * Guarantees simultaneously:
+ * - Overton pH-partition permeability: P_eff(pH_D) = f_0(pH_D) · K_0 · D_mem / d = D(pH_D) · D_mem / d
+ * - Crank bilayer lag time:            τ_lag = d² / (6 · D_mem) (independent of K_0 and pH)
+ * - Jacobs / Shore–Brodie–Hogben ion trapping at equilibrium: C_rec / C_donor = f_0(pH_D) / f_0(pH_R)
+ * - Henderson–Hasselbalch solubility:  S(pH) = min(S_0 / f_0(pH), 100 · S_0)
  */
 
 import { cloneDefaultParams, LAB_SCENARIOS } from './presets.js';
@@ -61,6 +66,7 @@ export class PhysicsEngine {
     this._lineU = new Float64Array(maxLen);
     this._lineOtherU = new Float64Array(maxLen);
     this._lineOtherK = new Float64Array(maxLen);
+    this._lineWall = new Uint8Array(maxLen);
 
     // Active visualization view filter: 'both' | 'A' | 'B'
     this.viewSolute = 'both';
@@ -121,6 +127,127 @@ export class PhysicsEngine {
     const tempC = tempOverrideC !== undefined ? tempOverrideC : (this.params.tempC !== undefined ? this.params.tempC : 37.0);
     const T_kelvin = tempC + 273.15;
     return Math.exp(-2180 / T_kelvin + 2180 / 298.15);
+  }
+
+  /**
+   * Henderson–Hasselbalch neutral (or net-neutral isoelectric zwitterion) fraction f_0(pH):
+   * - 'neutral':    f_0 = 1
+   * - 'acid':       f_0 = 1 / (1 + 10^(pH - pKa))
+   * - 'base':       f_0 = 1 / (1 + 10^(pKa - pH))
+   * - 'zwitterion': f_iso = 1 / (1 + 10^(pKa1 - pH) + 10^(pH - pKa2))  (peaks at pI = (pKa1 + pKa2)/2)
+   */
+  computeNeutralFraction(ionType, pKa, pH, pKa2 = null) {
+    if (!ionType || ionType === 'neutral') return 1.0;
+    const safePH = Number.isFinite(pH) ? pH : 7.4;
+    const safePKa1 = Number.isFinite(pKa) ? pKa : 7.0;
+    if (ionType === 'acid') {
+      const exp = Math.max(-14, Math.min(14, safePH - safePKa1));
+      return 1.0 / (1.0 + Math.pow(10, exp));
+    }
+    if (ionType === 'base') {
+      const exp = Math.max(-14, Math.min(14, safePKa1 - safePH));
+      return 1.0 / (1.0 + Math.pow(10, exp));
+    }
+    if (ionType === 'zwitterion') {
+      const rawPKa2 = Number.isFinite(pKa2) ? pKa2 : Math.max(safePKa1 + 2.0, 8.0);
+      const p1 = Math.min(safePKa1, rawPKa2);
+      const p2 = Math.max(safePKa1, rawPKa2);
+      const e1 = Math.max(-14, Math.min(14, p1 - safePH));
+      const e2 = Math.max(-14, Math.min(14, safePH - p2));
+      return 1.0 / (1.0 + Math.pow(10, e1) + Math.pow(10, e2));
+    }
+    return 1.0;
+  }
+
+  /**
+   * Dominant aqueous charge sign at a given pH (used for UI species badges & particle rendering).
+   * Returns '0' (neutral), '-' (anion), '+' (cation), or '±' (zwitterion).
+   */
+  getDominantCharge(ionType, pKa, pH, pKa2 = null) {
+    if (!this.params.ionizationEnabled || !ionType || ionType === 'neutral') return '0';
+    const safePH = Number.isFinite(pH) ? pH : 7.4;
+    const safePKa1 = Number.isFinite(pKa) ? pKa : 7.0;
+    if (ionType === 'acid') return safePH > safePKa1 ? '-' : '0';
+    if (ionType === 'base') return safePH < safePKa1 ? '+' : '0';
+    if (ionType === 'zwitterion') {
+      const rawPKa2 = Number.isFinite(pKa2) ? pKa2 : Math.max(safePKa1 + 2.0, 8.0);
+      const p1 = Math.min(safePKa1, rawPKa2);
+      const p2 = Math.max(safePKa1, rawPKa2);
+      if (safePH < p1) return '+';
+      if (safePH > p2) return '-';
+      return '±';
+    }
+    return '0';
+  }
+
+  /**
+   * Computes normalized finite-volume capacity factors and Henderson–Hasselbalch metrics
+   * for a solute across donor water (pHDonor), lipid bilayer core (K_0), and receiver water (pHReceiver).
+   */
+  getSoluteIonizationState(soluteSpec) {
+    const enabled = Boolean(this.params.ionizationEnabled);
+    const pHDonor = this.params.pHDonor !== undefined ? this.params.pHDonor : 7.4;
+    const pHReceiver = this.params.pHReceiver !== undefined ? this.params.pHReceiver : 7.4;
+    const ionType = enabled ? (soluteSpec.ionType || 'neutral') : 'neutral';
+    const pKa = soluteSpec.pKa !== undefined ? soluteSpec.pKa : 7.0;
+    const pKa2 = soluteSpec.pKa2 !== undefined ? soluteSpec.pKa2 : 9.0;
+    const K0 = Math.max(0.005, soluteSpec.partitionK !== undefined ? soluteSpec.partitionK : 1.0);
+
+    const f0Donor = this.computeNeutralFraction(ionType, pKa, pHDonor, pKa2);
+    const f0Receiver = this.computeNeutralFraction(ionType, pKa, pHReceiver, pKa2);
+
+    const kappaDonorPhys = 1.0 / f0Donor;
+    const kappaRecPhys = 1.0 / f0Receiver;
+    const kappaRef = Math.max(kappaDonorPhys, kappaRecPhys, 1.0);
+
+    const kDonor = kappaDonorPhys / kappaRef;
+    const kRec = kappaRecPhys / kappaRef;
+    const kMem = K0 / kappaRef;
+
+    const D_donor = f0Donor * K0;
+    const D_receiver = f0Receiver * K0;
+    const trapRatio = f0Donor / f0Receiver;
+    const isAsymmetric = enabled && ionType !== 'neutral' && Math.abs(pHDonor - pHReceiver) > 1e-4;
+
+    // Henderson–Hasselbalch pH-dependent aqueous solubility with salt K_sp ceiling (100 * S_0)
+    const s0 = Math.max(0.05, soluteSpec.solubilityLimit !== undefined ? soluteSpec.solubilityLimit : 1.0);
+    const satFactorDonor = enabled && ionType !== 'neutral' ? Math.min(100.0, 1.0 / f0Donor) : 1.0;
+    const satFactorRec = enabled && ionType !== 'neutral' ? Math.min(100.0, 1.0 / f0Receiver) : 1.0;
+    const satDonor = s0 * satFactorDonor;
+    const satReceiver = s0 * satFactorRec;
+    // Neutral species saturation inside the hydrophobic lipid core
+    const satMem = s0 * K0;
+
+    return {
+      enabled,
+      ionType,
+      pKa,
+      pKa2,
+      pHDonor,
+      pHReceiver,
+      K0,
+      f0Donor,
+      f0Receiver,
+      kappaDonorPhys,
+      kappaRecPhys,
+      kappaRef,
+      kDonor,
+      kRec,
+      kMem,
+      D_donor,
+      D_receiver,
+      logK0: Math.log10(Math.max(1e-6, K0)),
+      logD_donor: Math.log10(Math.max(1e-15, D_donor)),
+      logD_receiver: Math.log10(Math.max(1e-15, D_receiver)),
+      trapRatio,
+      isAsymmetric,
+      s0,
+      satDonor,
+      satReceiver,
+      satMem,
+      dominantChargeDonor: this.getDominantCharge(ionType, pKa, pHDonor, pKa2),
+      dominantChargeRec: this.getDominantCharge(ionType, pKa, pHReceiver, pKa2)
+    };
   }
 
   /**
@@ -190,6 +317,16 @@ export class PhysicsEngine {
     // ~60 fixed steps per minimum bilayer lag time -> ~1% Crank lag-time precision
     let dt = Math.max(2e-7, Math.min(2e-4, minTauLag / 60.0));
 
+    // Also resolve rapid donor depletion when high neutral D(pH_D) accelerates uptake (e.g. stomach pH 2)
+    const ionA = this.getSoluteIonizationState(this.params.soluteA);
+    const ionB = this.getSoluteIonizationState(this.params.soluteB);
+    const L_D = Math.max(dCm, this.memStart * this.dxCm);
+    const maxPeff = Math.max((ionA.D_donor * dMemA) / dCm, (ionB.D_donor * dMemB) / dCm, 1e-12);
+    const tauDonor = L_D / maxPeff;
+    if (tauDonor < minTauLag) {
+      dt = Math.min(dt, Math.max(2e-7, tauDonor / 4.0));
+    }
+
     // When a 2D transmembrane aqueous pore is active, use a finer physical step (~40 ns)
     // to resolve rapid pore-throat equilibration and keep 2D ADI operator splitting converged.
     if (this.params.hasChannel) {
@@ -246,14 +383,15 @@ export class PhysicsEngine {
     const { hasChannel, regime, interactAB } = this.params;
     const chi = interactAB || 0.0;
     const { rh, dWaterCm2s, dMemCm2s } = this.computePhysicalDiffusivities(soluteSpec);
+    const ion = this.getSoluteIonizationState(soluteSpec);
 
     const dx2 = this.dxCm * this.dxCm;
-    const kVal = Math.max(0.01, soluteSpec.partitionK);
-
     const dWaterCell = dWaterCm2s / dx2;
-    const dMemCell = (kVal * dMemCm2s) / dx2;
+    const dDonorCell = ion.kDonor * dWaterCell;
+    const dRecCell = ion.kRec * dWaterCell;
+    const dMemCell = (ion.kMem * dMemCm2s) / dx2;
     const poreCutoff = this.getPoreCutoff(rh);
-    const dPoreCell = dWaterCell * poreCutoff;
+    const dPoreCell = (0.5 * (ion.kDonor + ion.kRec)) * dWaterCell * poreCutoff;
 
     const { yStart: channelYStart, yEnd: channelYEnd } = this.getChannelBounds();
     const fouling = soluteSpec.foulingFactor !== undefined ? soluteSpec.foulingFactor : 0.5;
@@ -275,7 +413,7 @@ export class PhysicsEngine {
         const isMembrane = (x >= this.memStart && x < this.memEnd);
         const isChannel = hasChannel && isMembrane && (y >= channelYStart && y <= channelYEnd);
 
-        let localD = dWaterCell;
+        let localD = (x < this.memStart) ? dDonorCell : dRecCell;
         if (isChannel) {
           localD = dPoreCell;
         } else if (isMembrane) {
@@ -322,23 +460,33 @@ export class PhysicsEngine {
     this.rebuildDiffusionMap(false);
   }
 
-  getCellK(x, y, K) {
+  getCellK(x, y, soluteOrIonOrK) {
     const isMembrane = (x >= this.memStart && x < this.memEnd);
-    if (!isMembrane) return 1.0;
     const { yStart, yEnd } = this.getChannelBounds();
-    const isChannel = this.params.hasChannel && (y >= yStart && y <= yEnd);
-    return isChannel ? 1.0 : Math.max(0.01, K);
+    const isChannel = isMembrane && this.params.hasChannel && (y >= yStart && y <= yEnd);
+
+    if (typeof soluteOrIonOrK === 'number') {
+      if (!isMembrane || isChannel) return 1.0;
+      return Math.max(0.005, soluteOrIonOrK);
+    }
+    const ion = (soluteOrIonOrK && soluteOrIonOrK.kDonor !== undefined)
+      ? soluteOrIonOrK
+      : this.getSoluteIonizationState(soluteOrIonOrK);
+    if (x < this.memStart) return ion.kDonor;
+    if (x >= this.memEnd) return ion.kRec;
+    if (isChannel) return 0.5 * (ion.kDonor + ion.kRec);
+    return ion.kMem;
   }
 
   updateConcentrationFromPotential() {
-    const KA = Math.max(0.01, this.params.soluteA.partitionK);
-    const KB = Math.max(0.01, this.params.soluteB.partitionK);
+    const ionA = this.getSoluteIonizationState(this.params.soluteA);
+    const ionB = this.getSoluteIonizationState(this.params.soluteB);
 
     for (let y = 0; y < this.ny; y++) {
       for (let x = 0; x < this.nx; x++) {
         const idx = y * this.nx + x;
-        const kCellA = this.getCellK(x, y, KA);
-        const kCellB = this.getCellK(x, y, KB);
+        const kCellA = this.getCellK(x, y, ionA);
+        const kCellB = this.getCellK(x, y, ionB);
         this.C_A[idx] = kCellA * this.u_A[idx];
         this.C_B[idx] = kCellB * this.u_B[idx];
       }
@@ -346,19 +494,19 @@ export class PhysicsEngine {
   }
 
   /**
-   * Mass-conserving update: preserves local concentration C and recomputes u = C / K_cell.
-   * Used when partitionK, thicknessNm, or hasChannel changes on the fly.
+   * Mass-conserving update: preserves local concentration C and recomputes u = C / k_cell.
+   * Used when partitionK, pH, pKa, thicknessNm, or hasChannel changes on the fly.
    */
   updatePotentialFromConcentration(rowOnly = false) {
-    const KA = Math.max(0.01, this.params.soluteA.partitionK);
-    const KB = Math.max(0.01, this.params.soluteB.partitionK);
+    const ionA = this.getSoluteIonizationState(this.params.soluteA);
+    const ionB = this.getSoluteIonizationState(this.params.soluteB);
     const yLimit = (rowOnly && this._is1DUniform) ? 1 : this.ny;
 
     for (let y = 0; y < yLimit; y++) {
       for (let x = 0; x < this.nx; x++) {
         const idx = y * this.nx + x;
-        const kCellA = this.getCellK(x, y, KA);
-        const kCellB = this.getCellK(x, y, KB);
+        const kCellA = this.getCellK(x, y, ionA);
+        const kCellB = this.getCellK(x, y, ionB);
         this.u_A[idx] = this.C_A[idx] / kCellA;
         this.u_B[idx] = this.C_B[idx] / kCellB;
       }
@@ -423,13 +571,15 @@ export class PhysicsEngine {
     this._is1DUniform = !this.params.hasChannel;
 
     // Initialize donor compartment uniformly with Solute A and Solute B
+    const ionA = this.getSoluteIonizationState(this.params.soluteA);
+    const ionB = this.getSoluteIonizationState(this.params.soluteB);
     for (let y = 0; y < this.ny; y++) {
       for (let x = 0; x < this.memStart; x++) {
         const idx = y * this.nx + x;
         this.C_A[idx] = c0A;
-        this.u_A[idx] = c0A;
+        this.u_A[idx] = c0A / ionA.kDonor;
         this.C_B[idx] = c0B;
-        this.u_B[idx] = c0B;
+        this.u_B[idx] = c0B / ionB.kDonor;
       }
     }
 
@@ -467,7 +617,7 @@ export class PhysicsEngine {
    * - Telescoping harmonic face fluxes conserve total mass sum(C_i) to IEEE-754 Float64 precision.
    * - Handles arbitrary Dirichlet source/sink masks seamlessly in the same linear solve.
    */
-  solveTridiagonalLine(len, dt, srcU, chi, hasCross) {
+  solveTridiagonalLine(len, dt, srcC, chi, hasCross, useWall = false) {
     const a = this._triA;
     const b = this._triB;
     const c = this._triC;
@@ -482,6 +632,7 @@ export class PhysicsEngine {
     const lineU = this._lineU;
     const lineOtherU = this._lineOtherU;
     const lineOtherK = this._lineOtherK;
+    const lineWall = this._lineWall;
 
     for (let i = 0; i < len; i++) {
       a[i] = 0.0;
@@ -491,6 +642,7 @@ export class PhysicsEngine {
     }
 
     for (let i = 0; i < len - 1; i++) {
+      if (useWall && lineWall[i]) continue;
       const dL = lineD[i];
       const dR = lineD[i + 1];
       const denomD = dL + dR;
@@ -504,14 +656,14 @@ export class PhysicsEngine {
       a[i + 1] = -alpha;
       b[i + 1] += alpha;
 
-      if (hasCross && (lineU[i] > 1e-9 || lineU[i + 1] > 1e-9)) {
+      if (hasCross && (lineU[i] > 1e-12 || lineU[i + 1] > 1e-12)) {
         const cAvg = 0.5 * (lineC[i] + lineC[i + 1]);
         const satFactor = cAvg / (cAvg + 0.25);
         const kOtherAvg = 0.5 * (lineOtherK[i] + lineOtherK[i + 1]);
         // Positive fCross moves mass from cell (i+1) into cell (i):
         //   chi > 0 (steric repulsion): higher otherU at (i+1) pushes solute AWAY toward (i) -> fCross > 0
         //   chi < 0 (co-transport):     higher otherU at (i+1) attracts solute TOWARD (i+1) -> fCross < 0
-        // Weighted by local kOtherAvg so excluded solutes (low K_other inside bilayer) exert proportionally small cross-drift.
+        // Weighted by local kOtherAvg so excluded solutes exert proportionally small cross-drift.
         let fCross = alpha * (0.08 * chi * satFactor * kOtherAvg * (lineOtherU[i + 1] - lineOtherU[i]));
         if (fCross > 0.0) {
           fCross = Math.min(fCross, 0.25 * lineC[i + 1]);
@@ -529,7 +681,7 @@ export class PhysicsEngine {
         a[i] = 0.0;
         b[i] = 1.0;
         c[i] = 0.0;
-        d[i] = srcU;
+        d[i] = srcC / Math.max(1e-18, lineK[i]);
       } else if (m === 1) {
         a[i] = 0.0;
         b[i] = 1.0;
@@ -556,8 +708,10 @@ export class PhysicsEngine {
 
   /**
    * Executes one X-sweep across rows `0 .. yLimit - 1`.
+   * On aqueous pore rows under asymmetric pH (pH_D != pH_R), total aqueous concentration C_free
+   * diffuses directly through the non-selective pore lumen (realistically dissipating ion trapping).
    */
-  sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, otherKVal, dt, yLimit) {
+  sweepX(CGrid, uGrid, DmapGrid, spec, ion, srcC, maskGrid, otherUGrid, otherIon, dt, yLimit) {
     const nx = this.nx;
     const chi = this.params.interactAB || 0.0;
     const hasCross = Boolean(otherUGrid && Math.abs(chi) > 1e-4);
@@ -575,39 +729,68 @@ export class PhysicsEngine {
     const lineOtherK = this._lineOtherK;
     const uOut = this._triOut;
 
+    let dWatRaw = 0;
+    let dPoreRaw = 0;
+    if (hasChannel && ion.isAsymmetric) {
+      const { rh, dWaterCm2s } = this.computePhysicalDiffusivities(spec);
+      const dx2 = this.dxCm * this.dxCm;
+      dWatRaw = dWaterCm2s / dx2;
+      dPoreRaw = dWatRaw * this.getPoreCutoff(rh);
+    }
+
     for (let y = 0; y < yLimit; y++) {
       const rowOffset = y * nx;
       const inChannelY = hasChannel && (y >= channelYStart && y <= channelYEnd);
+      const poreAsymRow = inChannelY && ion.isAsymmetric;
 
       for (let x = 0; x < nx; x++) {
         const idx = rowOffset + x;
-        const inCore = (x >= memStart && x < memEnd) && !inChannelY;
-        lineD[x] = DmapGrid[idx];
-        lineK[x] = inCore ? kVal : 1.0;
-        lineMask[x] = maskGrid[idx];
-        lineC[x] = CGrid[idx];
-        lineU[x] = uGrid[idx];
+        const isMem = (x >= memStart && x < memEnd);
+        if (poreAsymRow) {
+          // Non-selective aqueous pore conducts total solute (neutral + ionized) down ∇C_free
+          const kCell = this.getCellK(x, y, ion);
+          const rawRatio = kCell > 1e-18 ? DmapGrid[idx] / kCell : (isMem ? dPoreRaw : dWatRaw);
+          lineD[x] = isMem ? Math.min(dPoreRaw, rawRatio) : rawRatio;
+          lineK[x] = 1.0;
+          lineMask[x] = maskGrid[idx];
+          lineC[x] = CGrid[idx];
+          lineU[x] = CGrid[idx];
+        } else {
+          lineD[x] = DmapGrid[idx];
+          lineK[x] = this.getCellK(x, y, ion);
+          lineMask[x] = maskGrid[idx];
+          lineC[x] = CGrid[idx];
+          lineU[x] = uGrid[idx];
+        }
         if (hasCross) {
           lineOtherU[x] = otherUGrid[idx];
-          lineOtherK[x] = inCore ? otherKVal : 1.0;
+          lineOtherK[x] = this.getCellK(x, y, otherIon);
         }
       }
 
-      this.solveTridiagonalLine(nx, dt, srcU, chi, hasCross);
+      this.solveTridiagonalLine(nx, dt, srcC, chi, hasCross && !poreAsymRow, false);
 
       for (let x = 0; x < nx; x++) {
         const idx = rowOffset + x;
-        const uVal = uOut[x];
-        uGrid[idx] = uVal;
-        CGrid[idx] = lineK[x] * uVal;
+        if (poreAsymRow) {
+          const cVal = uOut[x];
+          CGrid[idx] = cVal;
+          uGrid[idx] = cVal / this.getCellK(x, y, ion);
+        } else {
+          const uVal = uOut[x];
+          uGrid[idx] = uVal;
+          CGrid[idx] = lineK[x] * uVal;
+        }
       }
     }
   }
 
   /**
    * Executes one Y-sweep across all `nx` columns (used in full 2D ADI mode).
+   * Inside membrane columns with a transmembrane channel, enforces an impermeable protein barrel
+   * wall separating the aqueous pore lumen from the surrounding hydrophobic lipid acyl chains.
    */
-  sweepY(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, otherKVal, dt) {
+  sweepY(CGrid, uGrid, DmapGrid, spec, ion, srcC, maskGrid, otherUGrid, otherIon, dt) {
     const nx = this.nx;
     const ny = this.ny;
     const chi = this.params.interactAB || 0.0;
@@ -624,27 +807,32 @@ export class PhysicsEngine {
     const lineU = this._lineU;
     const lineOtherU = this._lineOtherU;
     const lineOtherK = this._lineOtherK;
+    const lineWall = this._lineWall;
     const uOut = this._triOut;
 
     for (let x = 0; x < nx; x++) {
       const isMem = (x >= memStart && x < memEnd);
+      const useBarrelWall = hasChannel && isMem;
 
       for (let y = 0; y < ny; y++) {
         const idx = y * nx + x;
-        const inChannelY = hasChannel && (y >= channelYStart && y <= channelYEnd);
-        const inCore = isMem && !inChannelY;
         lineD[y] = DmapGrid[idx];
-        lineK[y] = inCore ? kVal : 1.0;
+        lineK[y] = this.getCellK(x, y, ion);
         lineMask[y] = maskGrid[idx];
         lineC[y] = CGrid[idx];
         lineU[y] = uGrid[idx];
+        if (useBarrelWall && y < ny - 1) {
+          const curIn = (y >= channelYStart && y <= channelYEnd);
+          const nxtIn = ((y + 1) >= channelYStart && (y + 1) <= channelYEnd);
+          lineWall[y] = (curIn !== nxtIn) ? 1 : 0;
+        }
         if (hasCross) {
           lineOtherU[y] = otherUGrid[idx];
-          lineOtherK[y] = inCore ? otherKVal : 1.0;
+          lineOtherK[y] = this.getCellK(x, y, otherIon);
         }
       }
 
-      this.solveTridiagonalLine(ny, dt, srcU, chi, hasCross);
+      this.solveTridiagonalLine(ny, dt, srcC, chi, hasCross, useBarrelWall);
 
       for (let y = 0; y < ny; y++) {
         const idx = y * nx + x;
@@ -657,20 +845,16 @@ export class PhysicsEngine {
 
   /**
    * Solves one implicit diffusion step of duration `dt` for a single solute.
-   * Automatically uses the exact 1D fast-path when y is uniform, and full 2D ADI
-   * (alternating X->Y / Y->X sweeps) when an aqueous pore or 2D painted mask is present.
    */
-  solveSoluteDiffusionStep(CGrid, uGrid, DmapGrid, K, srcU, maskGrid, otherUGrid, otherK, dt, use1D, flipXY) {
-    const kVal = Math.max(0.01, K);
-    const kOtherVal = Math.max(0.01, otherK || 1.0);
+  solveSoluteDiffusionStep(CGrid, uGrid, DmapGrid, spec, ion, srcC, maskGrid, otherUGrid, otherIon, dt, use1D, flipXY) {
     if (use1D) {
-      this.sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt, 1);
+      this.sweepX(CGrid, uGrid, DmapGrid, spec, ion, srcC, maskGrid, otherUGrid, otherIon, dt, 1);
     } else if (flipXY) {
-      this.sweepY(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt);
-      this.sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt, this.ny);
+      this.sweepY(CGrid, uGrid, DmapGrid, spec, ion, srcC, maskGrid, otherUGrid, otherIon, dt);
+      this.sweepX(CGrid, uGrid, DmapGrid, spec, ion, srcC, maskGrid, otherUGrid, otherIon, dt, this.ny);
     } else {
-      this.sweepX(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt, this.ny);
-      this.sweepY(CGrid, uGrid, DmapGrid, kVal, srcU, maskGrid, otherUGrid, kOtherVal, dt);
+      this.sweepX(CGrid, uGrid, DmapGrid, spec, ion, srcC, maskGrid, otherUGrid, otherIon, dt, this.ny);
+      this.sweepY(CGrid, uGrid, DmapGrid, spec, ion, srcC, maskGrid, otherUGrid, otherIon, dt);
     }
   }
 
@@ -705,28 +889,27 @@ export class PhysicsEngine {
 
     const sA = this.params.soluteA;
     const sB = this.params.soluteB;
+    const ionA = this.getSoluteIonizationState(sA);
+    const ionB = this.getSoluteIonizationState(sB);
 
-    const satA = Math.max(0.05, sA.solubilityLimit !== undefined ? sA.solubilityLimit : 1.2);
     const kCrystA = (sA.crystRate !== undefined ? sA.crystRate : 2.5) * 1000.0; // ms^-1 -> s^-1
     const kDissolA = (sA.dissolRate !== undefined ? sA.dissolRate : 0.5) * 1000.0;
-
-    const satB = Math.max(0.05, sB.solubilityLimit !== undefined ? sB.solubilityLimit : 0.6);
     const kCrystB = (sB.crystRate !== undefined ? sB.crystRate : 2.0) * 1000.0;
     const kDissolB = (sB.dissolRate !== undefined ? sB.dissolRate : 0.6) * 1000.0;
 
-    const KA = Math.max(0.01, sA.partitionK);
-    const KB = Math.max(0.01, sB.partitionK);
+    const { yStart: channelYStart, yEnd: channelYEnd } = this.getChannelBounds();
+    const hasChannel = this.params.hasChannel;
     const yLimit = (rowOnly && this._is1DUniform) ? 1 : ny;
 
-    // 1. Local nucleation / crystallization and dissolution
+    // 1. Local nucleation / crystallization and dissolution with Henderson–Hasselbalch S(pH)
     for (let y = 0; y < yLimit; y++) {
+      const inChannelY = hasChannel && (y >= channelYStart && y <= channelYEnd);
       for (let x = 0; x < nx; x++) {
         const idx = y * nx + x;
-        const kCellA = this.getCellK(x, y, KA);
-        const kCellB = this.getCellK(x, y, KB);
-
-        const localSatA = satA * kCellA;
-        const localSatB = satB * kCellB;
+        const isDonor = x < this.memStart;
+        const isRec = x >= this.memEnd;
+        const localSatA = isDonor ? ionA.satDonor : (isRec ? ionA.satReceiver : (inChannelY ? 0.5 * (ionA.satDonor + ionA.satReceiver) : ionA.satMem));
+        const localSatB = isDonor ? ionB.satDonor : (isRec ? ionB.satReceiver : (inChannelY ? 0.5 * (ionB.satDonor + ionB.satReceiver) : ionB.satMem));
 
         const cFreeA = this.C_A[idx];
         const cPrecipA = this.C_precip_A[idx];
@@ -801,17 +984,17 @@ export class PhysicsEngine {
     }
 
     const use1D = this._is1DUniform && !this.params.hasChannel;
-    const KA = this.params.soluteA.partitionK;
-    const KB = this.params.soluteB.partitionK;
-    const srcUA = this.params.soluteA.initialConc || 1.5;
-    const srcUB = this.params.soluteB.initialConc || 1.0;
+    const ionA = this.getSoluteIonizationState(this.params.soluteA);
+    const ionB = this.getSoluteIonizationState(this.params.soluteB);
+    const srcCA = this.params.soluteA.initialConc || 1.5;
+    const srcCB = this.params.soluteB.initialConc || 1.0;
 
     if (this._soluteFlip) {
-      this.solveSoluteDiffusionStep(this.C_B, this.u_B, this.Dmap_B, KB, srcUB, this.mask_B, this.u_A, KA, dt, use1D, this._adiFlip);
-      this.solveSoluteDiffusionStep(this.C_A, this.u_A, this.Dmap_A, KA, srcUA, this.mask_A, this.u_B, KB, dt, use1D, this._adiFlip);
+      this.solveSoluteDiffusionStep(this.C_B, this.u_B, this.Dmap_B, this.params.soluteB, ionB, srcCB, this.mask_B, this.u_A, ionA, dt, use1D, this._adiFlip);
+      this.solveSoluteDiffusionStep(this.C_A, this.u_A, this.Dmap_A, this.params.soluteA, ionA, srcCA, this.mask_A, this.u_B, ionB, dt, use1D, this._adiFlip);
     } else {
-      this.solveSoluteDiffusionStep(this.C_A, this.u_A, this.Dmap_A, KA, srcUA, this.mask_A, this.u_B, KB, dt, use1D, this._adiFlip);
-      this.solveSoluteDiffusionStep(this.C_B, this.u_B, this.Dmap_B, KB, srcUB, this.mask_B, this.u_A, KA, dt, use1D, this._adiFlip);
+      this.solveSoluteDiffusionStep(this.C_A, this.u_A, this.Dmap_A, this.params.soluteA, ionA, srcCA, this.mask_A, this.u_B, ionB, dt, use1D, this._adiFlip);
+      this.solveSoluteDiffusionStep(this.C_B, this.u_B, this.Dmap_B, this.params.soluteB, ionB, srcCB, this.mask_B, this.u_A, ionA, dt, use1D, this._adiFlip);
     }
 
     this._adiFlip = !this._adiFlip;
@@ -992,27 +1175,28 @@ export class PhysicsEngine {
     const spec = (solute === 'B') ? this.params.soluteB : this.params.soluteA;
     const c0 = spec.initialConc !== undefined ? spec.initialConc : (solute === 'B' ? 1.0 : 1.5);
     const { rh, dWaterCm2s, dMemCm2s } = this.computePhysicalDiffusivities(spec);
+    const ion = this.getSoluteIonizationState(spec);
 
     const nMem = Math.max(1, this.memEnd - this.memStart);
     const L_D = this.memStart * this.dxCm;
     const d = nMem * this.dxCm;
     const L_R = (this.nx - this.memEnd) * this.dxCm;
 
-    const K = Math.max(0.01, spec.partitionK);
     let dEffMem = dMemCm2s;
-    let kEff = K;
+    let kMemEff = ion.kMem;
 
-    if (this.params.hasChannel) {
+    if (this.params.hasChannel && !ion.isAsymmetric) {
       const { areaFraction } = this.getChannelBounds();
       const dPore = dWaterCm2s * this.getPoreCutoff(rh);
-      const P0 = (1.0 - areaFraction) * (K * dMemCm2s / d) + areaFraction * (dPore / d);
-      kEff = (1.0 - areaFraction) * K + areaFraction * 1.0;
-      dEffMem = (P0 * d) / Math.max(0.01, kEff);
+      const P0 = (1.0 - areaFraction) * (ion.D_donor * dMemCm2s / d) + areaFraction * (dPore / d);
+      kMemEff = (1.0 - areaFraction) * ion.D_donor + areaFraction * 1.0;
+      dEffMem = (P0 * d) / Math.max(1e-12, kMemEff);
     }
 
-    const aD = L_D / Math.max(1e-24, kEff * d);
-    const aR = L_R / Math.max(1e-24, kEff * d);
-    const cEq = c0 * (aD / (aD + 1.0 + aR));
+    const aD = (L_D * ion.kDonor) / Math.max(1e-24, kMemEff * d);
+    const aR = (L_R * ion.kRec) / Math.max(1e-24, kMemEff * d);
+    const trapScale = ion.trapRatio; // kRec / kDonor = f0_D / f0_R
+    const cEq = c0 * trapScale * (aD / (aD + 1.0 + aR));
     const tauLag = (d * d) / Math.max(1e-24, 6.0 * dEffMem);
     const rateScale = dEffMem / (d * d);
 
@@ -1038,8 +1222,8 @@ export class PhysicsEngine {
     }
 
     return {
-      conc: Math.max(0.0, cEq + c0 * sumConc),
-      flux: Math.max(0.0, c0 * sumFlux),
+      conc: Math.max(0.0, cEq + c0 * trapScale * sumConc),
+      flux: Math.max(0.0, c0 * trapScale * sumFlux),
       cEq,
       tauLag
     };
@@ -1098,11 +1282,26 @@ export class PhysicsEngine {
       const nextGx = Math.max(0, Math.min(nx - 1, Math.floor(nextX)));
       const nextIsMembrane = (nextGx >= this.memStart && nextGx < this.memEnd);
 
-      const K = spec.partitionK;
+      const ion = this.getSoluteIonizationState(spec);
+      const D_local = (gx < this.memStart) ? ion.D_donor : ion.D_receiver;
+      const f0_local = (gx < this.memStart) ? ion.f0Donor : ion.f0Receiver;
+      // Tag visual charge state of aqueous particles according to local Henderson–Hasselbalch ionization
+      if (!isMembrane && ion.enabled && ion.ionType !== 'neutral') {
+        if (ion.ionType === 'zwitterion') {
+          p.chargeState = (gx < this.memStart) ? ion.dominantChargeDonor : ion.dominantChargeRec;
+        } else {
+          if (p.randCharge === undefined) p.randCharge = Math.random();
+          p.chargeState = (p.randCharge > f0_local) ? (ion.ionType === 'acid' ? '-' : '+') : '0';
+        }
+      } else {
+        p.chargeState = '0';
+      }
+
       if (!isMembrane && nextIsMembrane && !isChannel) {
-        if (Math.random() > Math.min(1.0, K)) nextX = p.x - dx * 0.6;
+        if (Math.random() > Math.min(1.0, D_local)) nextX = p.x - dx * 0.6;
       } else if (isMembrane && !nextIsMembrane && !isChannel) {
-        if (Math.random() > Math.min(1.0, 1.0 / Math.max(0.01, K))) nextX = p.x - dx * 0.6;
+        const D_exit = (nextGx < this.memStart) ? ion.D_donor : ion.D_receiver;
+        if (Math.random() > Math.min(1.0, 1.0 / Math.max(0.01, D_exit))) nextX = p.x - dx * 0.6;
       }
 
       if (nextX < 1.5) nextX = 1.5 + (1.5 - nextX);
@@ -1242,15 +1441,25 @@ export class PhysicsEngine {
     return profile;
   }
 
+  /**
+   * Returns 1D profile of continuous donor-pH-equivalent scaled concentration:
+   *   u_display(x) = kDonor * u_tilde(x) = (f0_local / f0_donor) * C_free(x) in water,
+   *                                      = C_free(x) / D(pH_donor) in lipid core.
+   * Monotonically linked to chemical potential μ = μ°_donor + RT ln(u_display);
+   * remains completely smooth across both membrane boundaries even during asymmetric ion trapping!
+   */
   getPotentialProfile1D(solute = 'A') {
     const profile = new Float32Array(this.nx);
     const grid = (solute === 'B') ? this.u_B : this.u_A;
+    const spec = (solute === 'B') ? this.params.soluteB : this.params.soluteA;
+    const ion = this.getSoluteIonizationState(spec);
+    const scale = ion.kDonor;
     for (let x = 0; x < this.nx; x++) {
       let sum = 0;
       for (let y = 0; y < this.ny; y++) {
         sum += grid[y * this.nx + x];
       }
-      profile[x] = sum / this.ny;
+      profile[x] = (sum / this.ny) * scale;
     }
     return profile;
   }
@@ -1299,9 +1508,11 @@ export class PhysicsEngine {
   calculateSingleSoluteMetrics(soluteSpec, precipGrid, freeGrid) {
     const { thicknessNm, regime, hasChannel } = this.params;
     const { rh, fShape, dWaterCm2s, dMemCm2s } = this.computePhysicalDiffusivities(soluteSpec);
+    const ion = this.getSoluteIonizationState(soluteSpec);
 
     const thicknessCm = thicknessNm * 1e-7;
-    const Pbilayer = (soluteSpec.partitionK * dMemCm2s) / thicknessCm;
+    // Overton pH-partition permeability: P_bilayer = D(pH_D) * D_mem / d = f_0(pH_D) * K_0 * D_mem / d
+    const Pbilayer = (ion.D_donor * dMemCm2s) / thicknessCm;
 
     // Account for parallel aqueous pore pathway when transmembrane channel is active
     let P0 = Pbilayer;
@@ -1331,16 +1542,34 @@ export class PhysicsEngine {
       cakeFactor = 1.0 + fouling * surfacePrecipTotal;
     }
     const P = P0 / cakeFactor;
-    const logK = Math.log10(Math.max(1e-6, soluteSpec.partitionK));
-    const logP = Math.log10(Math.max(1e-12, P));
+    const logK = ion.logK0;
+    const logD = ion.logD_donor;
+    const logP = Math.log10(Math.max(1e-18, P));
 
     const lagTimeSec = (thicknessCm * thicknessCm) / Math.max(1e-18, 6 * dEffectiveMem) * cakeFactor;
 
-    const sat = soluteSpec.solubilityLimit || 1.0;
-    const supersat = (soluteSpec.initialConc || 1.0) / sat;
+    const sat = ion.satDonor;
+    const supersat = (soluteSpec.initialConc || 1.0) / Math.max(1e-6, sat);
+    const fmtPct = (f) => {
+      const pct = f * 100;
+      if (pct >= 99.95) return '100%';
+      if (pct >= 1.0) return `${pct.toFixed(1)}%`;
+      if (pct >= 0.01) return `${pct.toFixed(2)}%`;
+      return '< 0.01%';
+    };
+    const fmtTrap = (r) => {
+      if (Math.abs(r - 1.0) < 0.02) return '1.0×';
+      if (r >= 1000) return `${r.toExponential(1)}×`;
+      if (r >= 10) return `${r.toFixed(0)}×`;
+      if (r >= 0.1) return `${r.toFixed(2)}×`;
+      return `${r.toExponential(1)}×`;
+    };
 
     return {
       name: soluteSpec.name,
+      ionType: ion.ionType,
+      pKa: ion.pKa,
+      pKa2: ion.pKa2,
       rhNm: rh.toFixed(2),
       fShape: fShape.toFixed(2),
       dWaterCm2s: dWaterCm2s.toExponential(2),
@@ -1349,11 +1578,26 @@ export class PhysicsEngine {
       P_str: P.toExponential(2),
       logK_val: logK,
       logK_str: `${logK >= 0 ? '+' : ''}${logK.toFixed(2)}`,
+      D_donor: ion.D_donor,
+      logD_val: logD,
+      logD_str: `${logD >= 0 ? '+' : ''}${logD.toFixed(2)}`,
+      f0Donor: ion.f0Donor,
+      f0Receiver: ion.f0Receiver,
+      f0DonorPct: fmtPct(ion.f0Donor),
+      f0RecPct: fmtPct(ion.f0Receiver),
+      trapRatio: ion.trapRatio,
+      trapRatioStr: fmtTrap(ion.trapRatio),
+      isAsymmetric: ion.isAsymmetric,
+      dominantChargeDonor: ion.dominantChargeDonor,
+      dominantChargeRec: ion.dominantChargeRec,
       logP_val: logP,
       logP_str: logP.toFixed(2),
       lagTimeSec,
       lagTimePhys: this.formatLagTime(lagTimeSec),
-      solubilityLimit: sat.toFixed(2),
+      s0: ion.s0.toFixed(2),
+      solubilityLimit: sat >= 10 ? sat.toFixed(1) : sat.toFixed(2),
+      effectiveSatDonor: sat,
+      effectiveSatRec: ion.satReceiver,
       supersatRatio: supersat.toFixed(2),
       precipPct: precipPct.toFixed(1)
     };
@@ -1393,7 +1637,7 @@ export class PhysicsEngine {
       const targetP = (sKey === 'B') ? this.C_precip_B : this.C_precip_A;
       const targetMask = (sKey === 'B') ? this.mask_B : this.mask_A;
       const spec = (sKey === 'B') ? this.params.soluteB : this.params.soluteA;
-      const K = Math.max(0.01, spec.partitionK);
+      const ion = this.getSoluteIonizationState(spec);
       const srcVal = spec.initialConc || 1.5;
 
       for (let y = Math.max(0, gridY - radius); y <= Math.min(this.ny - 1, gridY + radius); y++) {
@@ -1401,11 +1645,11 @@ export class PhysicsEngine {
           const dist = Math.hypot(x - gridX, y - gridY);
           if (dist <= radius) {
             const idx = y * this.nx + x;
-            const kCell = this.getCellK(x, y, K);
+            const kCell = this.getCellK(x, y, ion);
             if (tool === 'source') {
               targetMask[idx] = 0;
-              targetU[idx] = srcVal;
-              targetC[idx] = kCell * srcVal;
+              targetC[idx] = srcVal;
+              targetU[idx] = srcVal / kCell;
             } else if (tool === 'sink') {
               targetMask[idx] = 1;
               targetU[idx] = 0.0;

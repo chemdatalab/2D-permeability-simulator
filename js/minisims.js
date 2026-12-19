@@ -555,7 +555,10 @@ export class MiniSimulators {
   applyToMainSimulator() {
     if (!this.mainPhysics) return;
 
-    this.mainPhysics.params.soluteA.partitionK = this.targetK;
+    const ionA = this.mainPhysics.getSoluteIonizationState(this.mainPhysics.params.soluteA);
+    // Match effective distribution D(pH_D) = f_0 * K_0 to Minisimulator 1's targetK
+    const desiredK0 = this.targetK / Math.max(1e-4, ionA.f0Donor);
+    this.mainPhysics.params.soluteA.partitionK = Math.max(0.01, Math.min(10000, desiredK0));
     this.mainPhysics.params.soluteA.radiusNm = this.diffRadiusNm;
     this.mainPhysics.params.soluteA.manualRadiusOverride = true;
     this.mainPhysics.params.tempC = this.diffTempC;

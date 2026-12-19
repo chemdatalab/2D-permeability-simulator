@@ -242,8 +242,10 @@ export class ChartEngine {
     const { memStart, memEnd, viewSolute, params } = this.physics;
     const isCryst = (params.regime === 'crystallization') && !isPotentialMode;
 
-    const satA = params.soluteA.solubilityLimit || 1.2;
-    const satB = params.soluteB.solubilityLimit || 0.6;
+    const ionA = this.physics.getSoluteIonizationState(params.soluteA);
+    const ionB = this.physics.getSoluteIonizationState(params.soluteB);
+    const satA = ionA.satDonor;
+    const satB = ionB.satDonor;
 
     const padL = 46;
     const padR = 14;
@@ -272,8 +274,8 @@ export class ChartEngine {
     let maxValA = Math.max(maxFreeA, maxTotBulkA);
     let maxValB = Math.max(maxFreeB, maxTotBulkB);
     if (isCryst) {
-      maxValA = Math.max(maxValA, satA);
-      maxValB = Math.max(maxValB, satB);
+      if (satA <= maxValA * 2.2) maxValA = Math.max(maxValA, satA);
+      if (satB <= maxValB * 2.2) maxValB = Math.max(maxValB, satB);
     }
 
     let maxY = 1.0;
@@ -332,7 +334,7 @@ export class ChartEngine {
     ctx.fillStyle = tc.textMuted;
     ctx.textAlign = 'left';
     const unitLabel = isPotentialMode
-      ? (this.profileScaleMode === 'log' ? 'u(x) (log₁₀)' : 'u(x)=C/K [mM]')
+      ? (this.profileScaleMode === 'log' ? 'u(x) (log₁₀)' : (params.ionizationEnabled ? 'u(x) [mM eq.]' : 'u(x)=C/K [mM]'))
       : (this.profileScaleMode === 'log' ? 'C(x) (log₁₀)' : 'C(x) [mM]');
     ctx.fillText(unitLabel, padL, 29);
 

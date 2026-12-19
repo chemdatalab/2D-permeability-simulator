@@ -133,6 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
     charts.update();
     minisims.refreshLanguage();
     updateChamberIndicator();
+    render.markDirty();
   });
 
   if (btnThemeToggle) {

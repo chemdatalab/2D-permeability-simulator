@@ -29,6 +29,7 @@ function runConstantBoundaryBenchmark({ K = 3.05, lipidPreset = 'popc', thicknes
   sim.params.tempC = lp.tempC;
   sim.params.thicknessNm = thicknessNm !== null ? thicknessNm : lp.thicknessNm;
 
+  sim.params.soluteA.ionType = 'neutral';
   sim.params.soluteA.partitionK = K;
   sim.params.soluteA.initialConc = 1.0;
   sim.resetFields();
@@ -184,6 +185,36 @@ for (const sp of SPEED_PRESETS) {
     `${dA.toFixed(4)}%`.padStart(10) + ' | ' +
     `${fh.concB.toExponential(5).padStart(14)} | ` +
     `${dB.toFixed(4)}%`.padStart(10)
+  );
+}
+console.log('-------------------------------------------------------------------------------------------');
+
+console.log('\n5. HENDERSON-HASSELBALCH ION TRAPPING VS. EXACT ANALYTICAL SOLUTION (v1.5.0)');
+console.log('-------------------------------------------------------------------------------------------');
+console.log(' Scenario                     | Time (ms) | C_don (mM) | C_rec num | C_rec ana |  Err  | Trap C_R/C_D');
+console.log('-------------------------------------------------------------------------------------------');
+
+for (const [label, scId, tMs] of [
+  ['GI Ibuprofen (pH 2.0 -> 7.4)', 'lab_ion_trapping', 2.0],
+  ['Lysosome Propran. (7.4 -> 5)', 'lab_lysosome_trapping', 3.0]
+]) {
+  const s = new PhysicsEngine(160, 10);
+  s.applyScenario(scId);
+  s.advanceTo(tMs * 1e-3);
+  const fh = s.fluxHistory[s.fluxHistory.length - 1];
+  const ana = s.getAnalyticalReceiverAt('A', s.time);
+  const prof = s.getProfile1D('A');
+  const cDon = prof[5];
+  const cRec = prof[s.nx - 5];
+  const err = ((fh.concA - ana.conc) / Math.max(1e-9, ana.conc)) * 100;
+  console.log(
+    ` ${label.padEnd(28)} | ` +
+    `${(s.time * 1e3).toFixed(2).padStart(9)} | ` +
+    `${cDon.toFixed(4).padStart(10)} | ` +
+    `${fh.concA.toFixed(5).padStart(9)} | ` +
+    `${ana.conc.toFixed(5).padStart(9)} | ` +
+    `${(err >= 0 ? '+' : '') + err.toFixed(2)}%`.padStart(6) + ' | ' +
+    `${(cRec / Math.max(1e-9, cDon)).toFixed(1)}x`
   );
 }
 console.log('-------------------------------------------------------------------------------------------');

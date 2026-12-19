@@ -1,6 +1,7 @@
 /**
  * presets.js - Single source of truth for default simulation state,
- * solute presets, lipid bilayer presets, minisimulator presets, and Classroom Lab Scenarios.
+ * solute presets (with experimental logP, pKa, and intrinsic solubility S_0),
+ * lipid bilayer presets, minisimulator presets, and Classroom Lab Scenarios.
  *
  * Physical time scale:
  * - `speedMultiplier` is in physical simulated seconds per real second [s_phys / s_real],
@@ -8,6 +9,17 @@
  *   lag times (τ_lag ~ 66 µs for fluid POPC, ~944 µs for rigid DPPC gel).
  * - Crystallization/dissolution rates (`crystRate`, `dissolRate`) are expressed in ms⁻¹
  *   so Damköhler ratios Da = k_cryst · τ_eq ~ O(1) on the bilayer transport timescale.
+ *
+ * Ionization & Experimental Grounding (v1.5.0):
+ * - `partitionK` is the intrinsic neutral/isoelectric lipid-water partition coefficient K_0 = 10^(log P).
+ * - `solubilityLimit` is the intrinsic aqueous solubility S_0 [mM] of the uncharged/isoelectric form;
+ *   effective pH-dependent solubility follows Henderson–Hasselbalch: S(pH) = min(S_0 / f_0(pH), 100 * S_0).
+ * - Experimental reference values grounded in Avdeef (1998, 2012) and PubChem:
+ *   * Ibuprofen   (acid,       pKa 4.45):      logP = +3.50 (K_0 = 3162), S_0 = 0.22 mM -> D(7.4) = 3.54, P(7.4) = 3.49e-3 cm/s
+ *   * Caffeine    (neutral):                   logP = -0.07 (K_0 = 0.85), S_0 = 0.60 mM -> D(7.4) = 0.85, P(7.4) = 3.49e-4 cm/s
+ *   * Lidocaine   (base,       pKa 7.90):      logP = +2.44 (K_0 = 275),  S_0 = 0.50 mM -> D(7.4) = 66.2, P(7.4) = 5.37e-2 cm/s
+ *   * Propranolol (base,       pKa 9.45):      logP = +3.48 (K_0 = 3020), S_0 = 0.25 mM -> D(7.4) = 26.7, P(7.4) = 2.12e-2 cm/s
+ *   * Cetirizine  (zwitterion, pKa 2.90/8.00): logK_iso = -1.30 (K_iso = 0.05), S_0 = 0.40 mM -> P(7.4) = 7.2e-6 cm/s
  */
 
 export const SPEED_RANGE = Object.freeze({
@@ -23,8 +35,20 @@ export const SPEED_PRESETS = Object.freeze([
   { rate: 1e-1, label: '100 ms/s ⚡' }
 ]);
 
+export const PH_PRESETS = Object.freeze({
+  phys_74:     { pHDonor: 7.4, pHReceiver: 7.4, pHLinked: true },
+  stomach_blood: { pHDonor: 2.0, pHReceiver: 7.4, pHLinked: false },
+  duodenum_blood: { pHDonor: 5.0, pHReceiver: 7.4, pHLinked: false },
+  intestine_blood: { pHDonor: 6.8, pHReceiver: 7.4, pHLinked: false },
+  blood_lysosome: { pHDonor: 7.4, pHReceiver: 5.0, pHLinked: false }
+});
+
 export const DEFAULT_PARAMS = Object.freeze({
   regime: 'crystallization', // 'infinite_dilution' | 'crystallization'
+  ionizationEnabled: true,   // Henderson–Hasselbalch pH / pKa ionization active by default (v1.5.0)
+  pHDonor: 7.4,              // Donor compartment aqueous pH (physiological plasma / buffer)
+  pHReceiver: 7.4,           // Receiver compartment aqueous pH
+  pHLinked: true,            // Keep donor & receiver pH synchronized unless asymmetric gradient selected
   lipidPreset: 'popc',       // 'popc', 'popc_chol', 'dppc_gel', 'ecoli', 'sphingomyelin'
   tempC: 37.0,               // 37°C physiological human body temperature
   order: 0.60,               // POPC lipid order parameter S
@@ -36,12 +60,15 @@ export const DEFAULT_PARAMS = Object.freeze({
   // Cross-solute interaction (-1.0: Co-transport, 0.0: Independent, +1.0: Steric crowding)
   interactAB: 0.25,
 
-  // Solute A (Default: Lipophilic Ibuprofen, Blue)
+  // Solute A (Default: Ibuprofen — Weak Acid, pKa = 4.45, logP = +3.50, Blue)
   soluteA: Object.freeze({
     id: 'A',
     presetKey: 'ibuprofen',
     name: 'Ibuprofen',
-    partitionK: 3.05,
+    ionType: 'acid',          // 'neutral' | 'acid' | 'base' | 'zwitterion'
+    pKa: 4.45,                // Acidic pKa (or pKa1 for zwitterion)
+    pKa2: 9.00,               // Basic pKa2 (used only when ionType === 'zwitterion')
+    partitionK: 3162.28,      // Intrinsic neutral K_0 = 10^(3.50); D(7.4) = 3.54
     initialConc: 1.5,
     dBase25C: 2.30,
     soluteShape: 'disc',
@@ -51,19 +78,22 @@ export const DEFAULT_PARAMS = Object.freeze({
     manualRadiusOverride: false,
     hydration: 0.20,
     membraneAffinity: 0.85,
-    solubilityLimit: 1.20,
-    crystRate: 2.50,    // ms⁻¹ (scaled Damköhler kinetics on bilayer timescale)
-    dissolRate: 0.50,   // ms⁻¹
+    solubilityLimit: 0.22,    // Intrinsic neutral solubility S_0 [mM] -> S(5.0) = 1.00 mM, S(7.4) = 22.0 mM
+    crystRate: 2.50,          // ms⁻¹ (scaled Damköhler kinetics on bilayer timescale)
+    dissolRate: 0.50,         // ms⁻¹
     foulingFactor: 0.60,
     color: '#0077ff'
   }),
 
-  // Solute B (Default: Hydrophilic Caffeine, Red)
+  // Solute B (Default: Caffeine — Neutral, logP = -0.07, Red)
   soluteB: Object.freeze({
     id: 'B',
     presetKey: 'caffeine',
     name: 'Caffeine',
-    partitionK: 0.15,
+    ionType: 'neutral',
+    pKa: 7.00,
+    pKa2: 9.00,
+    partitionK: 0.8511,       // Intrinsic K_0 = 10^(-0.07)
     initialConc: 1.0,
     dBase25C: 2.10,
     soluteShape: 'sphere',
@@ -74,8 +104,8 @@ export const DEFAULT_PARAMS = Object.freeze({
     hydration: 0.65,
     membraneAffinity: 0.15,
     solubilityLimit: 0.60,
-    crystRate: 2.00,    // ms⁻¹
-    dissolRate: 0.60,   // ms⁻¹
+    crystRate: 2.00,          // ms⁻¹
+    dissolRate: 0.60,         // ms⁻¹
     foulingFactor: 0.40,
     color: '#ff3344'
   })
@@ -90,13 +120,17 @@ export function cloneDefaultParams() {
 }
 
 export const SOLUTE_PRESETS = {
-  ibuprofen:     { presetKey: 'ibuprofen',     name: 'Ibuprofen',     mwDa: 206,  soluteShape: 'disc',   aspectRatio: 2.4, partitionK: 3.05, hydration: 0.20, membraneAffinity: 0.85, solubilityLimit: 1.20 },
-  caffeine:      { presetKey: 'caffeine',      name: 'Caffeine',      mwDa: 194,  soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.15, hydration: 0.65, membraneAffinity: 0.15, solubilityLimit: 0.60 },
-  water:         { presetKey: 'water',         name: 'Water',         mwDa: 18,   soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.20, hydration: 0.90, membraneAffinity: 0.05, solubilityLimit: 3.00 },
-  ion:           { presetKey: 'ion',           name: 'Ion Na⁺/Cl⁻',   mwDa: 30,   soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.05, hydration: 0.95, membraneAffinity: 0.01, solubilityLimit: 4.00 },
-  small_organic: { presetKey: 'small_organic', name: 'Small Organic', mwDa: 100,  soluteShape: 'rod',    aspectRatio: 1.8, partitionK: 0.80, hydration: 0.40, membraneAffinity: 0.40, solubilityLimit: 1.50 },
-  macrocycle:    { presetKey: 'macrocycle',    name: 'Macrocycle',    mwDa: 1000, soluteShape: 'disc',   aspectRatio: 3.0, partitionK: 2.20, hydration: 0.30, membraneAffinity: 0.70, solubilityLimit: 0.50 },
-  biopolymer:    { presetKey: 'biopolymer',    name: 'Biopolymer',    mwDa: 3000, soluteShape: 'rod',    aspectRatio: 4.0, partitionK: 0.10, hydration: 0.80, membraneAffinity: 0.10, solubilityLimit: 0.20 }
+  ibuprofen:     { presetKey: 'ibuprofen',     name: 'Ibuprofen',     ionType: 'acid',       pKa: 4.45, pKa2: 9.00, mwDa: 206,  soluteShape: 'disc',   aspectRatio: 2.4, partitionK: 3162.28, hydration: 0.20, membraneAffinity: 0.85, solubilityLimit: 0.22 },
+  caffeine:      { presetKey: 'caffeine',      name: 'Caffeine',      ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 194,  soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.8511,  hydration: 0.65, membraneAffinity: 0.15, solubilityLimit: 0.60 },
+  carbamazepine: { presetKey: 'carbamazepine', name: 'Carbamazepine', ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 236,  soluteShape: 'disc',   aspectRatio: 2.0, partitionK: 3.50,    hydration: 0.25, membraneAffinity: 0.80, solubilityLimit: 1.00 },
+  lidocaine:     { presetKey: 'lidocaine',     name: 'Lidocaine',     ionType: 'base',       pKa: 7.90, pKa2: 9.00, mwDa: 234,  soluteShape: 'rod',    aspectRatio: 2.0, partitionK: 275.42,  hydration: 0.25, membraneAffinity: 0.75, solubilityLimit: 0.50 },
+  propranolol:   { presetKey: 'propranolol',   name: 'Propranolol',   ionType: 'base',       pKa: 9.45, pKa2: 10.5, mwDa: 259,  soluteShape: 'disc',   aspectRatio: 2.2, partitionK: 3019.95, hydration: 0.25, membraneAffinity: 0.85, solubilityLimit: 0.25 },
+  cetirizine:    { presetKey: 'cetirizine',    name: 'Cetirizine',    ionType: 'zwitterion', pKa: 2.90, pKa2: 8.00, mwDa: 389,  soluteShape: 'disc',   aspectRatio: 2.3, partitionK: 0.0501,  hydration: 0.85, membraneAffinity: 0.10, solubilityLimit: 0.40 },
+  water:         { presetKey: 'water',         name: 'Water',         ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 18,   soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.20,    hydration: 0.90, membraneAffinity: 0.05, solubilityLimit: 3.00 },
+  ion:           { presetKey: 'ion',           name: 'Ion Na⁺/Cl⁻',   ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 30,   soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.01,    hydration: 0.95, membraneAffinity: 0.01, solubilityLimit: 4.00 },
+  small_organic: { presetKey: 'small_organic', name: 'Small Organic', ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 100,  soluteShape: 'rod',    aspectRatio: 1.8, partitionK: 1.00,    hydration: 0.40, membraneAffinity: 0.40, solubilityLimit: 1.50 },
+  macrocycle:    { presetKey: 'macrocycle',    name: 'Macrocycle',    ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 1000, soluteShape: 'disc',   aspectRatio: 3.0, partitionK: 15.85,   hydration: 0.30, membraneAffinity: 0.70, solubilityLimit: 0.50 },
+  biopolymer:    { presetKey: 'biopolymer',    name: 'Biopolymer',    ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 3000, soluteShape: 'rod',    aspectRatio: 4.0, partitionK: 0.10,    hydration: 0.80, membraneAffinity: 0.10, solubilityLimit: 0.20 }
 };
 
 export const LIPID_PRESETS = {
@@ -109,9 +143,9 @@ export const LIPID_PRESETS = {
 
 export const MINISIM_K_PRESETS = {
   hydrophilic: 0.05,
-  caffeine: 0.15,
+  caffeine: 0.85,
   neutral: 1.00,
-  ibuprofen: 3.05,
+  ibuprofen: 3.54,
   steroid: 15.00
 };
 
@@ -127,6 +161,10 @@ export const LAB_SCENARIOS = {
     hintKey: 'hint_lab_popc_dilute',
     overrides: {
       regime: 'infinite_dilution',
+      ionizationEnabled: true,
+      pHDonor: 7.4,
+      pHReceiver: 7.4,
+      pHLinked: true,
       lipidPreset: 'popc',
       ...LIPID_PRESETS.popc,
       interactAB: 0.0,
@@ -138,6 +176,10 @@ export const LAB_SCENARIOS = {
     hintKey: 'hint_lab_dppc_gel',
     overrides: {
       regime: 'infinite_dilution',
+      ionizationEnabled: true,
+      pHDonor: 7.4,
+      pHReceiver: 7.4,
+      pHLinked: true,
       lipidPreset: 'dppc_gel',
       ...LIPID_PRESETS.dppc_gel,
       interactAB: 0.0,
@@ -149,11 +191,16 @@ export const LAB_SCENARIOS = {
     hintKey: 'hint_lab_bcs2_cryst',
     overrides: {
       regime: 'crystallization',
+      ionizationEnabled: true,
+      pHDonor: 7.4,
+      pHReceiver: 7.4,
+      pHLinked: true,
       lipidPreset: 'popc',
       ...LIPID_PRESETS.popc,
       interactAB: 0.0,
       speedMultiplier: 1e-4,
       soluteA: {
+        ...SOLUTE_PRESETS.carbamazepine,
         initialConc: 3.0,
         solubilityLimit: 1.00,
         crystRate: 4.00,
@@ -166,6 +213,10 @@ export const LAB_SCENARIOS = {
     hintKey: 'hint_lab_crowding',
     overrides: {
       regime: 'infinite_dilution',
+      ionizationEnabled: true,
+      pHDonor: 7.4,
+      pHReceiver: 7.4,
+      pHLinked: true,
       lipidPreset: 'popc',
       ...LIPID_PRESETS.popc,
       interactAB: 0.80,
@@ -179,6 +230,10 @@ export const LAB_SCENARIOS = {
     hintKey: 'hint_lab_cotransport',
     overrides: {
       regime: 'infinite_dilution',
+      ionizationEnabled: true,
+      pHDonor: 7.4,
+      pHReceiver: 7.4,
+      pHLinked: true,
       lipidPreset: 'popc',
       ...LIPID_PRESETS.popc,
       interactAB: -0.60,
@@ -187,8 +242,59 @@ export const LAB_SCENARIOS = {
       soluteB: { initialConc: 2.0 }
     }
   },
+  lab_ph_partition: {
+    group: 'lab',
+    hintKey: 'hint_lab_ph_partition',
+    overrides: {
+      regime: 'infinite_dilution',
+      ionizationEnabled: true,
+      pHDonor: 7.4,
+      pHReceiver: 7.4,
+      pHLinked: true,
+      lipidPreset: 'popc',
+      ...LIPID_PRESETS.popc,
+      interactAB: 0.0,
+      speedMultiplier: 1e-4,
+      soluteA: { ...SOLUTE_PRESETS.ibuprofen, initialConc: 1.5 },
+      soluteB: { ...SOLUTE_PRESETS.cetirizine, initialConc: 1.5 }
+    }
+  },
+  lab_ion_trapping: {
+    group: 'lab',
+    hintKey: 'hint_lab_ion_trapping',
+    overrides: {
+      regime: 'infinite_dilution',
+      ionizationEnabled: true,
+      pHDonor: 2.0,
+      pHReceiver: 7.4,
+      pHLinked: false,
+      lipidPreset: 'popc',
+      ...LIPID_PRESETS.popc,
+      interactAB: 0.0,
+      speedMultiplier: 1e-4,
+      soluteA: { ...SOLUTE_PRESETS.ibuprofen, initialConc: 1.5 },
+      soluteB: { ...SOLUTE_PRESETS.lidocaine, initialConc: 1.5 }
+    }
+  },
+  lab_lysosome_trapping: {
+    group: 'lab',
+    hintKey: 'hint_lab_lysosome_trapping',
+    overrides: {
+      regime: 'infinite_dilution',
+      ionizationEnabled: true,
+      pHDonor: 7.4,
+      pHReceiver: 5.0,
+      pHLinked: false,
+      lipidPreset: 'popc',
+      ...LIPID_PRESETS.popc,
+      interactAB: 0.0,
+      speedMultiplier: 1e-4,
+      soluteA: { ...SOLUTE_PRESETS.propranolol, initialConc: 1.0 },
+      soluteB: { ...SOLUTE_PRESETS.ibuprofen, initialConc: 1.0 }
+    }
+  },
 
-  // General & Legacy Presets (100% backward compatible with tests)
+  // General & Legacy Presets
   default: {
     group: 'general',
     hintKey: 'hint_default',
@@ -198,16 +304,16 @@ export const LAB_SCENARIOS = {
     group: 'general',
     hintKey: 'hint_lipophilic',
     overrides: {
-      soluteA: { partitionK: 3.5 },
-      soluteB: { partitionK: 0.2 }
+      soluteA: { ...SOLUTE_PRESETS.propranolol, initialConc: 1.5 },
+      soluteB: { ...SOLUTE_PRESETS.caffeine, initialConc: 1.0 }
     }
   },
   hydrophilic: {
     group: 'general',
     hintKey: 'hint_hydrophilic',
     overrides: {
-      soluteA: { partitionK: 0.15 },
-      soluteB: { partitionK: 0.10 },
+      soluteA: { ...SOLUTE_PRESETS.cetirizine, initialConc: 1.5 },
+      soluteB: { ...SOLUTE_PRESETS.ion, initialConc: 1.0 },
       speedMultiplier: 1e-3
     }
   },

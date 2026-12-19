@@ -63,14 +63,17 @@
             <optgroup label="🎓 Classroom Lab Scenarios" data-i18n-label="optgroup_lab">
               <option value="lab_popc_dilute" data-i18n="preset_lab_popc_dilute">Lab 2a: Overton &amp; POPC Fluid (Infinite Dilution)</option>
               <option value="lab_dppc_gel" data-i18n="preset_lab_dppc_gel">Lab 2b: Rigid DPPC Gel &amp; Lag Time (25°C, 4.8 nm)</option>
-              <option value="lab_bcs2_cryst" data-i18n="preset_lab_bcs2_cryst">Lab 3: BCS II Supersaturation &amp; Cake Layer</option>
+              <option value="lab_bcs2_cryst" data-i18n="preset_lab_bcs2_cryst">Lab 3: BCS II Supersaturation &amp; Cake Layer (Carbamazepine)</option>
               <option value="lab_crowding" data-i18n="preset_lab_crowding">Lab 4a: Excipient Steric Crowding (χ = +0.80)</option>
               <option value="lab_cotransport" data-i18n="preset_lab_cotransport">Lab 4b: Co-Transport Enhancer (χ = −0.60)</option>
+              <option value="lab_ph_partition" data-i18n="preset_lab_ph_partition">Lab 5a: pH-Partitioning &amp; Zwitterion (Ibuprofen vs. Cetirizine)</option>
+              <option value="lab_ion_trapping" data-i18n="preset_lab_ion_trapping">Lab 5b: GI Ion Trapping (Stomach pH 2.0 → Blood pH 7.4)</option>
+              <option value="lab_lysosome_trapping" data-i18n="preset_lab_lysosome_trapping">Lab 5c: Lysosomal Trapping (Blood pH 7.4 → Lysosome pH 5.0)</option>
             </optgroup>
             <optgroup label="🧪 General Presets" data-i18n-label="optgroup_general">
-              <option value="default" selected data-i18n="preset_default">Dual-Solute Default (Ibuprofen + Caffeine)</option>
-              <option value="lipophilic" data-i18n="preset_lipophilic">Lipophilic Compound (High K_A = 3.5)</option>
-              <option value="hydrophilic" data-i18n="preset_hydrophilic">Hydrophilic Barrier (Low K_A, K_B)</option>
+              <option value="default" selected data-i18n="preset_default">Dual-Solute Default (Ibuprofen + Caffeine, pH 7.4)</option>
+              <option value="lipophilic" data-i18n="preset_lipophilic">Lipophilic Weak Base (Propranolol, pH 7.4)</option>
+              <option value="hydrophilic" data-i18n="preset_hydrophilic">Hydrophilic Barrier (Cetirizine Zwitterion + Ion)</option>
               <option value="ordered_gel" data-i18n="preset_ordered_gel">Rigid Gel Phase (DPPC, S = 0.90)</option>
               <option value="fluid_disordered" data-i18n="preset_fluid_disordered">Fluid Disordered Phase (High Fluidity)</option>
               <option value="transmembrane_channel" data-i18n="preset_channel">Transmembrane Aqueous Pore Channel</option>
@@ -320,7 +323,7 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
               <span data-i18n="metrics_title">Comparative Transport Metrics</span>
             </div>
-            <span class="badge-temp">T = <span id="val-metrics-temp">37.0</span>°C</span>
+            <span class="badge-temp">T = <span id="val-metrics-temp">37.0</span>°C &middot; <span id="val-metrics-ph">pH 7.4</span></span>
           </div>
 
           <div class="dual-metrics-table">
@@ -345,22 +348,37 @@
                 </tr>
                 <tr class="row-highlight">
                   <td data-i18n="m_peff">Effective Perm. (P_eff)</td>
-                  <td id="m-P-A" class="val-blue">3.00e-3 cm/s</td>
-                  <td id="m-P-B" class="val-red">6.14e-5 cm/s</td>
+                  <td id="m-P-A" class="val-blue">3.49e-3 cm/s</td>
+                  <td id="m-P-B" class="val-red">3.49e-4 cm/s</td>
                 </tr>
                 <tr>
-                  <td data-i18n="m_logk">Partition (log₁₀ K)</td>
-                  <td id="m-logK-A">+0.48</td>
-                  <td id="m-logK-B">-0.82</td>
+                  <td data-i18n="m_logk">Intrinsic (log₁₀ K₀ / log P)</td>
+                  <td id="m-logK-A">+3.50</td>
+                  <td id="m-logK-B">-0.07</td>
+                </tr>
+                <tr class="ion-only">
+                  <td data-i18n="m_logd">Dist. log₁₀ D(pH_D)</td>
+                  <td id="m-logD-A">+0.55</td>
+                  <td id="m-logD-B">-0.07</td>
+                </tr>
+                <tr class="ion-only">
+                  <td data-i18n="m_f0">Neutral % (Donor / Rec)</td>
+                  <td id="m-f0-A">0.11% / 0.11%</td>
+                  <td id="m-f0-B">100% / 100%</td>
+                </tr>
+                <tr id="row-trap-ratio" class="ion-only hidden">
+                  <td data-i18n="m_trap">Ion Trap Ratio (C_R / C_D)</td>
+                  <td id="m-trap-A" class="val-blue">1.0×</td>
+                  <td id="m-trap-B" class="val-red">1.0×</td>
                 </tr>
                 <tr class="expert-only">
                   <td data-i18n="m_logp">Permeability (log₁₀ P_eff)</td>
-                  <td id="m-logP-A">-2.52</td>
-                  <td id="m-logP-B">-4.21</td>
+                  <td id="m-logP-A">-2.46</td>
+                  <td id="m-logP-B">-3.46</td>
                 </tr>
                 <tr class="cryst-only">
-                  <td data-i18n="m_csat">Solubility Limit (C_sat)</td>
-                  <td id="m-sat-A">1.20 mM</td>
+                  <td data-i18n="m_csat">Eff. Solubility C_sat(pH_D)</td>
+                  <td id="m-sat-A">22.0 mM</td>
                   <td id="m-sat-B">0.60 mM</td>
                 </tr>
                 <tr class="cryst-only">
@@ -419,12 +437,41 @@
                   <span id="val-soluteA-mw" class="val-badge">206 Da</span>
                 </div>
                 <select id="select-soluteA-type" class="full-width-select">
-                  <option value="ibuprofen" selected>💊 Ibuprofen (206 Da, K = 3.05)</option>
-                  <option value="water">💧 Water Molecule (18 Da, K = 0.20)</option>
-                  <option value="ion">⚡ Monovalent Na⁺/Cl⁻ Ion (30 Da, K = 0.05)</option>
-                  <option value="small_organic">🧪 Small Organic (100 Da, K = 0.80)</option>
+                  <option value="ibuprofen" selected>💊 Ibuprofen (Acid, pKa 4.45, logP +3.50)</option>
+                  <option value="caffeine">☕ Caffeine (Neutral, logP −0.07)</option>
+                  <option value="carbamazepine">💊 Carbamazepine (Neutral BCS II, 236 Da)</option>
+                  <option value="lidocaine">💉 Lidocaine (Base, pKa 7.90, logP +2.44)</option>
+                  <option value="propranolol">❤️ Propranolol (Base, pKa 9.45, logP +3.48)</option>
+                  <option value="cetirizine">🧬 Cetirizine (Zwitterion, pKa 2.9 / 8.0)</option>
+                  <option value="water">💧 Water Molecule (18 Da, logP −0.70)</option>
+                  <option value="ion">⚡ Monovalent Na⁺/Cl⁻ Ion (30 Da, logP −2.00)</option>
+                  <option value="small_organic">🧪 Small Organic (100 Da, logP 0.00)</option>
                   <option value="macrocycle">🧬 Macrocycle / Cyclic Peptide (1000 Da)</option>
                 </select>
+              </div>
+
+              <div class="control-item ion-only">
+                <div class="control-label-row">
+                  <span class="label-with-info">
+                    <label for="select-soluteA-iontype" data-i18n="lbl_ion_type">Acid–Base Ionization</label>
+                    <button type="button" class="info-btn" data-help="ionization" aria-label="Explain Henderson-Hasselbalch ionization">i</button>
+                  </span>
+                  <span id="val-soluteA-pka" class="val-badge">pKa 4.45</span>
+                </div>
+                <div class="shape-control-row">
+                  <select id="select-soluteA-iontype" class="shape-select">
+                    <option value="neutral" data-i18n="ion_neutral">⚪ Neutral</option>
+                    <option value="acid" selected data-i18n="ion_acid">🔴 Weak Acid (HA)</option>
+                    <option value="base" data-i18n="ion_base">🔵 Weak Base (BH⁺)</option>
+                    <option value="zwitterion" data-i18n="ion_zwitter">🟣 Zwitterion (HA±)</option>
+                  </select>
+                  <input type="range" id="slider-soluteA-pka" min="1.0" max="12.0" step="0.05" value="4.45" />
+                </div>
+                <div id="row-soluteA-pka2" class="sub-slider-row hidden">
+                  <span class="mini-hint" data-i18n="lbl_pka2">Basic pKa₂:</span>
+                  <input type="range" id="slider-soluteA-pka2" min="2.0" max="13.0" step="0.05" value="9.00" />
+                  <span id="val-soluteA-pka2" class="val-badge">9.00</span>
+                </div>
               </div>
 
               <div class="control-item">
@@ -442,12 +489,12 @@
               <div class="control-item cryst-only">
                 <div class="control-label-row">
                   <span class="label-with-info">
-                    <label for="slider-soluteA-sat" data-i18n="lbl_sat_A">Solubility Limit (C_sat,A)</label>
+                    <label for="slider-soluteA-sat" data-i18n="lbl_sat_A">Intrinsic Solubility (S₀,A)</label>
                     <button type="button" class="info-btn" data-help="sat" aria-label="Explain solubility limit">i</button>
                   </span>
-                  <span id="val-soluteA-sat" class="val-badge">1.20 mM</span>
+                  <span id="val-soluteA-sat" class="val-badge">0.22 mM</span>
                 </div>
-                <input type="range" id="slider-soluteA-sat" min="0.10" max="4.00" step="0.05" value="1.20" />
+                <input type="range" id="slider-soluteA-sat" min="0.05" max="4.00" step="0.01" value="0.22" />
               </div>
 
               <div class="control-item cryst-only">
@@ -475,12 +522,12 @@
               <div class="control-item">
                 <div class="control-label-row">
                   <span class="label-with-info">
-                    <label for="slider-soluteA-partition" data-i18n="lbl_partition_A">Partition Coefficient (K_A)</label>
+                    <label for="slider-soluteA-partition" data-i18n="lbl_partition_A">Intrinsic log₁₀ K₀ (log P)</label>
                     <button type="button" class="info-btn" data-help="partitionK" aria-label="Explain partition coefficient">i</button>
                   </span>
-                  <span id="val-soluteA-partition" class="val-badge">3.05</span>
+                  <span id="val-soluteA-partition" class="val-badge">+3.50 (D=3.54)</span>
                 </div>
-                <input type="range" id="slider-soluteA-partition" min="0.01" max="5.00" step="0.05" value="3.05" />
+                <input type="range" id="slider-soluteA-partition" min="-2.00" max="4.00" step="0.05" value="3.50" />
               </div>
 
               <div class="control-item expert-only">
@@ -544,12 +591,41 @@
                   <span id="val-soluteB-mw" class="val-badge">194 Da</span>
                 </div>
                 <select id="select-soluteB-type" class="full-width-select">
-                  <option value="caffeine" selected>☕ Caffeine / Glucose (194 Da, K = 0.15)</option>
-                  <option value="water">💧 Water Molecule (18 Da, K = 0.20)</option>
-                  <option value="ion">⚡ Monovalent Na⁺/Cl⁻ Ion (30 Da, K = 0.05)</option>
-                  <option value="small_organic">🧪 Small Organic (100 Da, K = 0.80)</option>
-                  <option value="biopolymer">🧬 Biopolymer (3000 Da, K = 0.10)</option>
+                  <option value="caffeine" selected>☕ Caffeine (Neutral, logP −0.07)</option>
+                  <option value="ibuprofen">💊 Ibuprofen (Acid, pKa 4.45, logP +3.50)</option>
+                  <option value="carbamazepine">💊 Carbamazepine (Neutral BCS II, 236 Da)</option>
+                  <option value="lidocaine">💉 Lidocaine (Base, pKa 7.90, logP +2.44)</option>
+                  <option value="propranolol">❤️ Propranolol (Base, pKa 9.45, logP +3.48)</option>
+                  <option value="cetirizine">🧬 Cetirizine (Zwitterion, pKa 2.9 / 8.0)</option>
+                  <option value="water">💧 Water Molecule (18 Da, logP −0.70)</option>
+                  <option value="ion">⚡ Monovalent Na⁺/Cl⁻ Ion (30 Da, logP −2.00)</option>
+                  <option value="small_organic">🧪 Small Organic (100 Da, logP 0.00)</option>
+                  <option value="biopolymer">🧬 Biopolymer (3000 Da, logP −1.00)</option>
                 </select>
+              </div>
+
+              <div class="control-item ion-only">
+                <div class="control-label-row">
+                  <span class="label-with-info">
+                    <label for="select-soluteB-iontype" data-i18n="lbl_ion_type">Acid–Base Ionization</label>
+                    <button type="button" class="info-btn" data-help="ionization" aria-label="Explain Henderson-Hasselbalch ionization">i</button>
+                  </span>
+                  <span id="val-soluteB-pka" class="val-badge">Neutral</span>
+                </div>
+                <div class="shape-control-row">
+                  <select id="select-soluteB-iontype" class="shape-select">
+                    <option value="neutral" selected data-i18n="ion_neutral">⚪ Neutral</option>
+                    <option value="acid" data-i18n="ion_acid">🔴 Weak Acid (HA)</option>
+                    <option value="base" data-i18n="ion_base">🔵 Weak Base (BH⁺)</option>
+                    <option value="zwitterion" data-i18n="ion_zwitter">🟣 Zwitterion (HA±)</option>
+                  </select>
+                  <input type="range" id="slider-soluteB-pka" min="1.0" max="12.0" step="0.05" value="7.00" />
+                </div>
+                <div id="row-soluteB-pka2" class="sub-slider-row hidden">
+                  <span class="mini-hint" data-i18n="lbl_pka2">Basic pKa₂:</span>
+                  <input type="range" id="slider-soluteB-pka2" min="2.0" max="13.0" step="0.05" value="9.00" />
+                  <span id="val-soluteB-pka2" class="val-badge">9.00</span>
+                </div>
               </div>
 
               <div class="control-item">
@@ -567,12 +643,12 @@
               <div class="control-item cryst-only">
                 <div class="control-label-row">
                   <span class="label-with-info">
-                    <label for="slider-soluteB-sat" data-i18n="lbl_sat_B">Solubility Limit (C_sat,B)</label>
+                    <label for="slider-soluteB-sat" data-i18n="lbl_sat_B">Intrinsic Solubility (S₀,B)</label>
                     <button type="button" class="info-btn" data-help="sat" aria-label="Explain solubility limit">i</button>
                   </span>
                   <span id="val-soluteB-sat" class="val-badge">0.60 mM</span>
                 </div>
-                <input type="range" id="slider-soluteB-sat" min="0.10" max="4.00" step="0.05" value="0.60" />
+                <input type="range" id="slider-soluteB-sat" min="0.05" max="4.00" step="0.01" value="0.60" />
               </div>
 
               <div class="control-item cryst-only">
@@ -600,12 +676,12 @@
               <div class="control-item">
                 <div class="control-label-row">
                   <span class="label-with-info">
-                    <label for="slider-soluteB-partition" data-i18n="lbl_partition_B">Partition Coefficient (K_B)</label>
+                    <label for="slider-soluteB-partition" data-i18n="lbl_partition_B">Intrinsic log₁₀ K₀ (log P)</label>
                     <button type="button" class="info-btn" data-help="partitionK" aria-label="Explain partition coefficient">i</button>
                   </span>
-                  <span id="val-soluteB-partition" class="val-badge">0.15</span>
+                  <span id="val-soluteB-partition" class="val-badge">-0.07 (D=0.85)</span>
                 </div>
-                <input type="range" id="slider-soluteB-partition" min="0.01" max="5.00" step="0.05" value="0.15" />
+                <input type="range" id="slider-soluteB-partition" min="-2.00" max="4.00" step="0.05" value="-0.07" />
               </div>
 
               <div class="control-item expert-only">
@@ -682,7 +758,67 @@
           </div>
         </details>
 
-        <!-- 2. MEMBRANE STRUCTURAL PROPERTIES CARD -->
+        <!-- 2. AQUEOUS pH & HENDERSON-HASSELBALCH IONIZATION CARD -->
+        <details open class="control-group-card expandable">
+          <summary class="card-title clickable">
+            <div class="title-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 17l-5-8V3"/></svg>
+              <span data-i18n="card_ph">Aqueous pH &amp; Ionization</span>
+            </div>
+            <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+
+          <div class="card-content">
+            <div class="control-item checkbox-item">
+              <div class="checkbox-wrapper">
+                <input type="checkbox" id="chk-ionization" checked />
+                <label for="chk-ionization" data-i18n="lbl_enable_ionization">Henderson–Hasselbalch Ionization</label>
+                <button type="button" class="info-btn" data-help="ionization" aria-label="Explain Henderson-Hasselbalch ionization">i</button>
+              </div>
+            </div>
+
+            <div class="ion-only">
+              <div class="ph-preset-bar" role="group" aria-label="Physiological pH presets">
+                <button type="button" class="btn-ph-preset active" data-ph-preset="phys_74" data-i18n="ph_btn_74">pH 7.4</button>
+                <button type="button" class="btn-ph-preset" data-ph-preset="stomach_blood" data-i18n="ph_btn_stomach">Stomach 2→7.4</button>
+                <button type="button" class="btn-ph-preset" data-ph-preset="intestine_blood" data-i18n="ph_btn_intestine">Gut 6.8→7.4</button>
+                <button type="button" class="btn-ph-preset" data-ph-preset="blood_lysosome" data-i18n="ph_btn_lysosome">Lysosome 7.4→5</button>
+              </div>
+
+              <div class="control-item">
+                <div class="control-label-row">
+                  <span class="label-with-info">
+                    <label for="slider-ph-donor" data-i18n="lbl_ph_donor">Donor pH (pH_D)</label>
+                    <button type="button" class="info-btn" data-help="ionTrapping" aria-label="Explain pH gradient and ion trapping">i</button>
+                  </span>
+                  <span id="val-ph-donor" class="val-badge">7.4</span>
+                </div>
+                <input type="range" id="slider-ph-donor" min="1.0" max="12.0" step="0.1" value="7.4" />
+              </div>
+
+              <div class="control-item checkbox-item compact-check">
+                <div class="checkbox-wrapper">
+                  <input type="checkbox" id="chk-ph-link" checked />
+                  <label for="chk-ph-link" data-i18n="lbl_ph_link">Symmetric pH (pH_D = pH_R)</label>
+                </div>
+              </div>
+
+              <div class="control-item">
+                <div class="control-label-row">
+                  <label for="slider-ph-receiver" data-i18n="lbl_ph_receiver">Receiver pH (pH_R)</label>
+                  <span id="val-ph-receiver" class="val-badge">7.4</span>
+                </div>
+                <input type="range" id="slider-ph-receiver" min="1.0" max="12.0" step="0.1" value="7.4" />
+              </div>
+
+              <div id="pore-asym-warning" class="inline-warning-banner hidden" role="status">
+                <span data-i18n="warn_pore_asym">⚠️ Open aqueous pore leaks ions down ∇C and collapses transmembrane pH ion trapping.</span>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- 3. MEMBRANE STRUCTURAL PROPERTIES CARD -->
         <details open class="control-group-card expandable">
           <summary class="card-title clickable">
             <div class="title-left">
@@ -987,6 +1123,16 @@
               <a href="https://doi.org/10.1021/acs.jpcb.5b05522" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1021/acs.jpcb.5b05522</a>
               <p class="citation-annotation">Molecular dynamics analysis of lipid packing, free-energy barriers, and permeation across stratum corneum skin models.</p>
             </li>
+            <li class="citation-item">
+              <strong>Shore, P. A., Brodie, B. B., &amp; Hogben, C. A. M. (1957).</strong> <i>The gastric secretion of drugs: a pH partition hypothesis.</i> Journal of Pharmacology and Experimental Therapeutics, 119(3), 361–369.
+              <a href="https://doi.org/10.1016/s0022-3565(25)11878-8" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1016/s0022-3565(25)11878-8</a>
+              <p class="citation-annotation">Foundational formulation of the pH-partition hypothesis and transmembrane ion trapping across biological barriers.</p>
+            </li>
+            <li class="citation-item">
+              <strong>Avdeef, A. (2012).</strong> <i>Absorption and Drug Development: Solubility, Permeability, and Charge State.</i> 2nd Edition, John Wiley &amp; Sons, Hoboken.
+              <a href="https://doi.org/10.1002/9781118286067" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1002/9781118286067</a>
+              <p class="citation-annotation">Experimental reference for pH-dependent lipophilicity log D(pH), intrinsic solubility S₀, zwitterions, and PAMPA/BLM permeability.</p>
+            </li>
           </ol>
         </div>
       </details>
@@ -995,18 +1141,18 @@
         <summary class="references-summary">
           <div class="title-left">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <span data-i18n="limits_title">⚠️ Model Scope, Assumptions &amp; Limitations (v1.4.2)</span>
+            <span data-i18n="limits_title">⚠️ Model Scope, Assumptions &amp; Limitations (v1.5.0)</span>
           </div>
           <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
         <div class="references-content">
           <p class="references-intro" data-i18n="limits_intro">
-            While the finite-volume PDE solver is verified to high precision against Overton's permeability law and Crank's lag-time solution, users should keep these physical scope boundaries in mind:
+            While the finite-volume PDE solver is verified to high precision against Overton's permeability law, Henderson–Hasselbalch ion trapping, and Crank's lag-time solution, users should keep these physical scope boundaries in mind:
           </p>
           <ul class="limitations-list">
             <li>
-              <strong data-i18n="limits_item1_head">Neutral / Effective Species Only (No pH/pKa Ionization Yet):</strong>
-              <span data-i18n="limits_item1_body">Models neutral or effective nonelectrolytes without Henderson–Hasselbalch ionization, logD(pH) shifts, or electrostatic potentials (planned for v1.5.0).</span>
+              <strong data-i18n="limits_item1_head">pH-Partition Hypothesis (No Electrostatics / Donnan Potential):</strong>
+              <span data-i18n="limits_item1_body">Models Henderson–Hasselbalch acid–base ionization (neutral, weak acid, weak base, zwitterion) assuming only neutral/isoelectric species cross the hydrophobic lipid core (K_ion = 0), without transmembrane electrical potential Δψ or Donnan effects.</span>
             </li>
             <li>
               <strong data-i18n="limits_item2_head">Homogeneous 3-Layer Slab Geometry:</strong>
@@ -1028,7 +1174,7 @@
     <!-- Acknowledgements & Version Footer -->
     <footer class="app-footer" id="app-footer">
       <div class="footer-row footer-meta">
-        <span class="footer-version">2D-Permeability-Simulator <strong>v1.4.2</strong></span>
+        <span class="footer-version">2D-Permeability-Simulator <strong>v1.5.0</strong></span>
         <span class="footer-sep">&middot;</span>
         <span data-i18n="footer_upol">Department of Physical Chemistry, Palacký University Olomouc</span>
         <span class="footer-sep">&middot;</span>
