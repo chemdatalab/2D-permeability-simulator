@@ -9,14 +9,17 @@ license: MIT
 authors:
   - family-names: Storchmannová
     given-names: Kateřina
+    email: katerina.storchmannova01@upol.cz
     orcid: "https://orcid.org/0000-0003-0285-6948"
     affiliation: "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic"
   - family-names: Yurenko
     given-names: Yevgen
+    email: yevgen.yurenko@upol.cz
     orcid: "https://orcid.org/0009-0003-9252-4791"
     affiliation: "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic"
   - family-names: Bazgier
     given-names: Václav
+    email: vaclav.bazgier@upol.cz
     orcid: "https://orcid.org/0000-0003-3393-3010"
     affiliation: "Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, Czech Republic"
   - family-names: Lněnička

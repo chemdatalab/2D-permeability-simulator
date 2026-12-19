@@ -27,7 +27,7 @@ authors:
     corresponding: true
     affiliation: 1
 affiliations:
-  - name: Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, 17. listopadu 1192/12, 771 46 Olomouc, Czech Republic
+  - name: Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, 17. listopadu 1192/12, 779 00 Olomouc, Czech Republic
     index: 1
     ror: 04qxnmv42
 date: 15 December 2026

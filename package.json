@@ -12,11 +12,11 @@
   "bugs": {
     "url": "https://github.com/chemdatalab/2D-permeability-simulator/issues"
   },
-  "author": "Kateřina Storchmannová",
+  "author": "Kateřina Storchmannová <katerina.storchmannova01@upol.cz>",
   "contributors": [
-    "Kateřina Storchmannová",
-    "Yevgen Yurenko",
-    "Václav Bazgier",
+    "Kateřina Storchmannová <katerina.storchmannova01@upol.cz>",
+    "Yevgen Yurenko <yevgen.yurenko@upol.cz>",
+    "Václav Bazgier <vaclav.bazgier@upol.cz>",
     "Jindřich Lněnička <jindrich.lnenicka@upol.cz>",
     "Karel Berka <karel.berka@upol.cz>"
   ],
