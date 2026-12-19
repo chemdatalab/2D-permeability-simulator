@@ -43,6 +43,12 @@ This project adheres to the Contributor Covenant Code of Conduct. By participati
    ```
 5. Push to your branch and open a Pull Request against `main`.
 
+### 4. AI-Assisted Contributions Policy
+Contributions drafted or refactored with AI coding assistants are welcome, provided contributors uphold transparent human stewardship:
+- **Disclose AI assistance** briefly in the Pull Request description (which tool/model assisted and on which parts).
+- **Verify every scientific claim, equation, and citation** against primary sources (e.g., Crossref DOIs and analytical derivations)—never commit unverified AI-generated references or constants.
+- **Confirm automated verification** (`npm run lint:syntax`, `npm test`, `npm run benchmark`) passes locally and in CI, and ensure you understand and can defend every line submitted.
+
 ## Development Setup
 
 The application is lightweight and runs entirely client-side with zero external build tools required:

@@ -138,6 +138,12 @@ To keep scientific boundaries transparent for both instructors and researchers, 
 | **Crystallization kinetics ($k_{\text{cryst}}$ in $\text{ms}^{-1}$) & cake fouling ($r_{\text{cake}}$)** | **Phenomenological / didactic** | Damköhler-scaled ($\text{Da} \sim 1$) so precipitation and surface fouling evolve visibly alongside nanoscale bilayer permeation. |
 | **Cross-solute coupling ($\chi_{AB}$), $\gamma_{\text{mem}} = 1.6 \times 10^{-4}$, `poreCutoff`** | **Phenomenological / didactic** | Saturated Flory–Huggins-inspired coupling and empirical free-volume / steric-pore scaling for conceptual exploration. |
 
+**Calibration Rationale & Parameter Sensitivity (Tip 8):**
+- $`\gamma_{\text{mem}} = 1.6 \times 10^{-4}`$ calibrates fluid POPC intra-membrane diffusivity for Ibuprofen ($`r_h = 0.43\,\text{nm}`$, $37^\circ\text{C}$) to $`D_{\text{mem}} \approx 3.84 \times 10^{-10}\,\text{cm}^2/\text{s}`$, yielding realistic bilayer metrics ($`P_{\text{eff}} \approx 3.0 \times 10^{-3}\,\text{cm/s}`$, $`\tau_{\text{lag}} \approx 66\,\mu\text{s}`$).
+- The order-parameter term $(1 - 0.82 S)$ ensures non-negative mobility up to the slider ceiling ($S = 0.95$) while producing a realistic ~12–14× permeability drop / lag-time increase between fluid POPC ($S = 0.60$) and gel DPPC ($S = 0.90$).
+- Cross-solute coupling weights ($`0.45\,\chi_{AB}`$ diffusivity modulation and $`0.08\,\chi_{AB}`$ saturated drift) are bounded so diffusivities stay strictly positive and total mass remains conserved across the full slider span ($`\chi_{AB} \in [-1, +1]`$).
+- `poreCutoff` models smooth steric hindrance inside an aqueous transmembrane pore ($`K_{\text{pore}} = 1`$), permitting small hydrophilic solutes to bypass the hydrophobic core while excluding large macromolecules ($`r_h > 1.8\,\text{nm}`$).
+
 ---
 
 ### 8. Numerical Verification vs. Educational Validation (`npm run benchmark`)
@@ -298,7 +304,7 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 
 ## 🔬 Acknowledgments
 
-> This work was supported by the Czech Science Foundation (GAČR, grant no. 24-11986S), the Ministry of Education, Youth and Sports of the Czech Republic through the ELIXIR-CZ research infrastructure (LM2023055), Palacký University Olomouc Project IGA_PrF_2026_002, the Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, and in part by Google through complimentary access to [Google Antigravity](https://antigravity.google/) Ultra to accelerate scientific and educational software workflows. The codebase, physical equations, and educational materials were independently cross-checked with Claude Opus 5.0 and verified by the authors.
+> This work was supported by the Czech Science Foundation (GAČR, grant no. 24-11986S), the Ministry of Education, Youth and Sports of the Czech Republic through the ELIXIR-CZ research infrastructure (LM2023055), Palacký University Olomouc Project IGA_PrF_2026_002, the Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc, and in part by Google through complimentary access to [Google Antigravity](https://antigravity.google/) Ultra (Gemini) to accelerate scientific and educational software workflows. The codebase, physical equations, and educational materials were independently cross-checked with Claude Opus 5.0 and verified by the authors.
 
 ---
 
@@ -311,11 +317,11 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 
 ## 🛠️ Project Status, Tested Environments & Life-Cycle Plan
 
-- **Maintenance Status:** **Actively Maintained** — zero external runtime npm dependencies; static client-side ES6 modules deployed continuously via GitHub Pages.
-- **Maintainers & Governance:** Lead maintainer **Karel Berka** (`karel.berka@upol.cz`, `chemdatalab` organization) together with co-maintainers **Kateřina Storchmannová**, **Yevgen Yurenko**, **Václav Bazgier**, and **Jindřich Lněnička** (Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc). Bug reports, scientific feedback, and feature requests are tracked via [GitHub Issues](https://github.com/chemdatalab/2D-permeability-simulator/issues); pull requests require passing automated CI checks (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+- **Maintenance Status:** **Actively Maintained** — zero external runtime JavaScript/npm dependencies (an optional Google Fonts stylesheet in `index.html` degrades cleanly to local system fonts when offline); static client-side ES6 modules deployed continuously via GitHub Pages.
+- **Maintainers & Governance:** Lead maintainer **Karel Berka** (`karel.berka@upol.cz`, `chemdatalab` organization) together with co-maintainers **Kateřina Storchmannová**, **Yevgen Yurenko**, **Václav Bazgier**, and **Jindřich Lněnička** (Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc). Bug reports, scientific feedback, and feature requests are tracked via [GitHub Issues](https://github.com/chemdatalab/2D-permeability-simulator/issues); pull requests require passing automated CI checks and transparent AI disclosure where applicable (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 - **Tested Environments:**
   - *Browsers:* Verified in modern desktop Chromium/Chrome, Edge, and Firefox (`≥ 1280×720` viewport, Light & Dark themes, EN & CZ localization, offline-safe fallback fonts).
-  - *Automated Verification:* GitHub Actions CI runs syntax, physics unit tests, and analytical benchmarks on Ubuntu Linux (**Node.js 20 & 22**), alongside local Windows verification (**Node.js 24**).
+  - *Automated Verification:* GitHub Actions CI runs syntax checks, all 19 physics unit tests, and the analytical verification benchmark across **Ubuntu Linux and Windows** on **Node.js 22 & 24**.
 - **Versioning, Archival & Deprecation Policy:** Major and minor releases are archived via tagged GitHub Releases and Zenodo DOI snapshots. If active feature development concludes, the repository will be explicitly marked as *Archived (read-only)* while remaining runnable indefinitely in any browser or offline checkout with zero external backend services.
 
 ---
