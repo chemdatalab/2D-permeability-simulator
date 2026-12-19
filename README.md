@@ -209,7 +209,7 @@ The simulator is designed for immediate classroom adoption (60–90 minute lectu
 │   ├── STUDENT_LAB_WORKSHEET.md    # Guided student inquiry worksheet (BCS case studies)
 │   └── INSTRUCTOR_TEACHING_GUIDE.md# Solution key, pedagogy guide & grading rubric
 ├── tests/
-│   └── physics.test.js             # Automated Node.js test suite (node:test, 18/18 suites passing)
+│   └── physics.test.js             # Automated Node.js test suite (node:test, 19/19 suites passing)
 ├── package.json                    # Node.js metadata, npm test & syntax check scripts
 ├── CITATION.cff                    # Citation metadata for academic tracking
 ├── CONTRIBUTING.md                 # Contribution guidelines

@@ -1285,6 +1285,11 @@ export class PhysicsEngine {
 
   formatLagTime(lagSec) {
     if (!Number.isFinite(lagSec) || lagSec <= 0) return '0.0 µs';
+    if (lagSec < 1e-6) {
+      const ns = lagSec * 1e9;
+      return ns < 1 ? '< 1 ns' : `${Math.round(ns)} ns`;
+    }
+    if (lagSec < 1e-5) return `${(lagSec * 1e6).toFixed(1)} µs`;
     if (lagSec < 0.001) return `${(lagSec * 1e6).toFixed(0)} µs`;
     if (lagSec < 1) return `${(lagSec * 1000).toFixed(2)} ms`;
     if (lagSec < 60) return `${lagSec.toFixed(2)} s`;

@@ -477,3 +477,105 @@ test('18. Cross-solute interaction sign: chi > 0 repels A from high B, chi < 0 a
   assert.ok(cCrowd < cIndep && cIndep < cCotrans, `Expected Lab4a (${cCrowd}) < Indep (${cIndep}) < Lab4b (${cCotrans})`);
 });
 
+test('19. Extreme slider bounds stability, mass conservation, and sub-microsecond formatLagTime (ns)', () => {
+  // 1. Unit checks for formatLagTime across ns, µs, ms, s, min
+  const fmtSim = new PhysicsEngine(60, 10);
+  assert.equal(fmtSim.formatLagTime(3.8e-7), '380 ns');
+  assert.equal(fmtSim.formatLagTime(5e-10), '< 1 ns');
+  assert.equal(fmtSim.formatLagTime(4.2e-6), '4.2 µs');
+  assert.equal(fmtSim.formatLagTime(6.6e-5), '66 µs');
+  assert.equal(fmtSim.formatLagTime(2.5e-3), '2.50 ms');
+  assert.equal(fmtSim.formatLagTime(3.5), '3.50 s');
+  assert.equal(fmtSim.formatLagTime(120), '2.0 min');
+
+  const checkCorner = (label, configure, steps = 25) => {
+    const s = new PhysicsEngine(80, 16);
+    configure(s);
+    s.resetFields();
+    const massA0 = totalMass(s.C_A, s.C_precip_A);
+    const massB0 = totalMass(s.C_B, s.C_precip_B);
+
+    for (let k = 0; k < steps; k++) {
+      s.stepFixed(s.fixedDt);
+    }
+
+    const arrays = [s.C_A, s.C_B, s.u_A, s.u_B, s.C_precip_A, s.C_precip_B];
+    for (const arr of arrays) {
+      for (let i = 0; i < arr.length; i++) {
+        assert.ok(Number.isFinite(arr[i]), `${label}: non-finite value at index ${i}`);
+        assert.ok(arr[i] >= -1e-12, `${label}: negative value ${arr[i]} at index ${i}`);
+      }
+    }
+
+    const massA1 = totalMass(s.C_A, s.C_precip_A);
+    const massB1 = totalMass(s.C_B, s.C_precip_B);
+    const errA = Math.abs(massA1 - massA0) / Math.max(1e-12, massA0) * 100;
+    const errB = Math.abs(massB1 - massB0) / Math.max(1e-12, massB0) * 100;
+    assert.ok(errA < 0.01, `${label}: Solute A mass drift ${errA.toFixed(4)}%`);
+    assert.ok(errB < 0.01, `${label}: Solute B mass drift ${errB.toFixed(4)}%`);
+
+    const metrics = s.getCalculatedMetrics();
+    assert.ok(Number.isFinite(metrics.soluteA.P_val) && metrics.soluteA.P_val > 0, `${label}: invalid P_val A`);
+    assert.ok(Number.isFinite(metrics.soluteB.P_val) && metrics.soluteB.P_val > 0, `${label}: invalid P_val B`);
+    assert.notEqual(metrics.soluteA.lagTimePhys, '0 µs', `${label}: sub-µs lag time should not round to 0 µs`);
+    assert.notEqual(metrics.soluteB.lagTimePhys, '0 µs', `${label}: sub-µs lag time B should not round to 0 µs`);
+    return metrics;
+  };
+
+  // Corner A: Cold, thick, rigid gel + low K + extreme crystallization & fouling + repulsion
+  checkCorner('Cold-Thick-ExtremeCryst', (s) => {
+    s.params.regime = 'crystallization';
+    s.params.temperatureC = 4.0;
+    s.params.thicknessNm = 10.0;
+    s.params.orderParam = 0.95;
+    s.params.fluidity = 0.05;
+    s.params.interactAB = 1.0;
+    s.params.hasChannel = false;
+    Object.assign(s.params.soluteA, {
+      initialConc: 5.0, cSat: 0.10, crystRate: 10.0, foulingFactor: 5.0,
+      partitionK: 0.01, radiusNm: 2.50, shape: 'rod', aspectRatio: 5.0, hydration: 1.0, affinity: 0.0
+    });
+    Object.assign(s.params.soluteB, {
+      initialConc: 5.0, cSat: 0.10, crystRate: 10.0, foulingFactor: 5.0,
+      partitionK: 0.01, radiusNm: 2.50, shape: 'disc', aspectRatio: 5.0, hydration: 1.0, affinity: 0.0
+    });
+  });
+
+  // Corner B: Hot, thin, fluid bilayer + high K + tiny fast solutes + strong attraction
+  checkCorner('Hot-Thin-HighK', (s) => {
+    s.params.regime = 'infinite_dilution';
+    s.params.temperatureC = 50.0;
+    s.params.thicknessNm = 2.0;
+    s.params.orderParam = 0.10;
+    s.params.fluidity = 1.00;
+    s.params.interactAB = -1.0;
+    s.params.hasChannel = false;
+    Object.assign(s.params.soluteA, {
+      initialConc: 5.0, partitionK: 5.0, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0, affinity: 1.0
+    });
+    Object.assign(s.params.soluteB, {
+      initialConc: 5.0, partitionK: 5.0, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0, affinity: 1.0
+    });
+  });
+
+  // Corner C: Hot, thin bilayer WITH 2D aqueous pore + extreme crystallization & fouling (produces sub-µs lag time)
+  const poreMetrics = checkCorner('Hot-Thin-Pore-ExtremeCryst', (s) => {
+    s.params.regime = 'crystallization';
+    s.params.temperatureC = 50.0;
+    s.params.thicknessNm = 2.0;
+    s.params.orderParam = 0.10;
+    s.params.fluidity = 1.00;
+    s.params.interactAB = 1.0;
+    s.params.hasChannel = true;
+    Object.assign(s.params.soluteA, {
+      initialConc: 5.0, cSat: 0.10, crystRate: 10.0, foulingFactor: 5.0,
+      partitionK: 5.0, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0, affinity: 1.0
+    });
+    Object.assign(s.params.soluteB, {
+      initialConc: 5.0, cSat: 0.10, crystRate: 10.0, foulingFactor: 5.0,
+      partitionK: 0.01, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0, affinity: 0.5
+    });
+  });
+  assert.ok(poreMetrics.soluteA.lagTimePhys.endsWith('ns'), `Expected ns lag time in thin hot pore, got ${poreMetrics.soluteA.lagTimePhys}`);
+});
+
