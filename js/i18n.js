@@ -213,9 +213,22 @@ export const TRANSLATIONS = {
     synth_apply: '🚀 Apply K & D to Main 2D Simulation (Solute A)',
     synth_lag: 'Bilayer Lag Time (τ = d² / 6D_mem):',
 
-    // References
+    // References & Limitations
     refs_title: '📚 Theoretical Foundations & Scientific Literature (References)',
     refs_intro: 'This simulator builds upon foundational biophysical and pharmaceutical models of passive membrane transport:',
+    limits_title: '⚠️ Model Scope, Assumptions & Limitations (v1.4.2)',
+    limits_intro: 'While the finite-volume PDE solver is verified to high precision against Overton\'s permeability law and Crank\'s lag-time solution, users should keep these physical scope boundaries in mind:',
+    limits_item1_head: 'Neutral / Effective Species Only (No pH/pKa Ionization Yet):',
+    limits_item1_body: 'Models neutral or effective nonelectrolytes without Henderson–Hasselbalch ionization, logD(pH) shifts, or electrostatic potentials (planned for v1.5.0).',
+    limits_item2_head: 'Homogeneous 3-Layer Slab Geometry:',
+    limits_item2_body: 'Approximates the bilayer as a uniform hydrophobic core rather than continuous atomistic free-energy ΔG(z) and diffusivity D(z) profiles from MD.',
+    limits_item3_head: 'Damköhler-Scaled Crystallization Clock (ms⁻¹):',
+    limits_item3_body: 'Precipitation kinetics are scaled to the nanoscale bilayer timescale (Da ~ 1) for real-time visualization; bulk pharmaceutical nucleation unfolds over seconds to minutes.',
+    limits_item4_head: 'Educational Calibration Only:',
+    limits_item4_body: 'Default preset constants (γ_mem, poreCutoff, χ_AB) are didactically calibrated and do not replace clinical QSAR/PBPK/MD dosing predictors. The 1D Analytical Ref overlay applies strictly to homogeneous bilayers in Infinite Dilution at χ_AB = 0.',
+    footer_upol: 'Department of Physical Chemistry, Palacký University Olomouc',
+    footer_google_pre: 'This work was supported in part by Google through complimentary access to',
+    footer_google_post: 'Ultra (Gemini) to accelerate scientific and educational software workflows; independently cross-checked with Claude Opus 5.0 and verified by the authors.',
 
     // Help Modal
     help_impact_label: 'Effect in Simulation'
@@ -429,9 +442,22 @@ export const TRANSLATIONS = {
     synth_apply: '🚀 Přenést K a D do hlavní 2D simulace (Látka A)',
     synth_lag: 'Lag time dvojvrstvy (τ = d² / 6D_mem):',
 
-    // References
+    // References & Limitations
     refs_title: '📚 Teoretické základy a vědecká literatura (Reference)',
     refs_intro: 'Simulátor vychází z klasických i moderních biofyzikálních a farmaceutických modelů pasivního transportu přes membrány:',
+    limits_title: '⚠️ Rozsah modelu, předpoklady a omezení (v1.4.2)',
+    limits_intro: 'Numerický řešič PDE je s vysokou přesností ověřen proti Overtonovu zákonu a Crankovu zpoždění, při interpretaci je však třeba mít na paměti tyto hranice modelu:',
+    limits_item1_head: 'Pouze neutrální / efektivní látky (zatím bez pH/pKa ionizace):',
+    limits_item1_body: 'Modeluje neelektrolyty bez Henderson–Hasselbalchovy ionizace, posunu logD(pH) a elektrostatických potenciálů (plánováno pro v1.5.0).',
+    limits_item2_head: 'Homogenní 3vrstvá aproximace membrány:',
+    limits_item2_body: 'Dvojvrstva je reprezentována homogenním hydrofobním jádrem, nikoli spojitým atomistickým profilem volné energie ΔG(z) a difuzivity D(z) z MD.',
+    limits_item3_head: 'Damköhlerovo škálování krystalizace (ms⁻¹):',
+    limits_item3_body: 'Kinetika srážení je časově škálována na nanometrovou škálu dvojvrstvy (Da ~ 1) pro vizualizaci v reálném čase; makroskopická nukleace trvá sekundy až minuty.',
+    limits_item4_head: 'Pouze didaktická kalibrace:',
+    limits_item4_body: 'Výchozí konstanty (γ_mem, poreCutoff, χ_AB) jsou didakticky kalibrovány a nenahrazují klinické QSAR/PBPK/MD predikce dávkování. 1D Analytical Ref platí jen pro homogenní membránu v nekonečném zředění při χ_AB = 0.',
+    footer_upol: 'Katedra fyzikální chemie, Univerzita Palackého v Olomouci',
+    footer_google_pre: 'Tento nástroj vznikl mimo jiné díky podpoře společnosti Google prostřednictvím bezplatného přístupu ke',
+    footer_google_post: 'Ultra (Gemini) pro urychlení vědeckých a výukových softwarových postupů; křížově ověřeno s Claude Opus 5.0 a autory.',
 
     // Help Modal
     help_impact_label: 'Vliv v simulaci'

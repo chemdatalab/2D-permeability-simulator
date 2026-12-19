@@ -990,7 +990,58 @@
           </ol>
         </div>
       </details>
+
+      <details class="references-card limitations-card" id="model-limitations">
+        <summary class="references-summary">
+          <div class="title-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span data-i18n="limits_title">⚠️ Model Scope, Assumptions &amp; Limitations (v1.4.2)</span>
+          </div>
+          <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </summary>
+        <div class="references-content">
+          <p class="references-intro" data-i18n="limits_intro">
+            While the finite-volume PDE solver is verified to high precision against Overton's permeability law and Crank's lag-time solution, users should keep these physical scope boundaries in mind:
+          </p>
+          <ul class="limitations-list">
+            <li>
+              <strong data-i18n="limits_item1_head">Neutral / Effective Species Only (No pH/pKa Ionization Yet):</strong>
+              <span data-i18n="limits_item1_body">Models neutral or effective nonelectrolytes without Henderson–Hasselbalch ionization, logD(pH) shifts, or electrostatic potentials (planned for v1.5.0).</span>
+            </li>
+            <li>
+              <strong data-i18n="limits_item2_head">Homogeneous 3-Layer Slab Geometry:</strong>
+              <span data-i18n="limits_item2_body">Approximates the bilayer as a uniform hydrophobic core rather than continuous atomistic free-energy ΔG(z) and diffusivity D(z) profiles from MD.</span>
+            </li>
+            <li>
+              <strong data-i18n="limits_item3_head">Damköhler-Scaled Crystallization Clock (ms⁻¹):</strong>
+              <span data-i18n="limits_item3_body">Precipitation kinetics are scaled to the nanoscale bilayer timescale (Da ~ 1) for real-time visualization; bulk pharmaceutical nucleation unfolds over seconds to minutes.</span>
+            </li>
+            <li>
+              <strong data-i18n="limits_item4_head">Educational Calibration Only:</strong>
+              <span data-i18n="limits_item4_body">Default preset constants (γ_mem, poreCutoff, χ_AB) are didactically calibrated and do not replace clinical QSAR/PBPK/MD dosing predictors. The 1D Analytical Ref overlay applies strictly to homogeneous bilayers in Infinite Dilution at χ_AB = 0.</span>
+            </li>
+          </ul>
+        </div>
+      </details>
     </section>
+
+    <!-- Acknowledgements & Version Footer -->
+    <footer class="app-footer" id="app-footer">
+      <div class="footer-row footer-meta">
+        <span class="footer-version">2D-Permeability-Simulator <strong>v1.4.2</strong></span>
+        <span class="footer-sep">&middot;</span>
+        <span data-i18n="footer_upol">Department of Physical Chemistry, Palacký University Olomouc</span>
+        <span class="footer-sep">&middot;</span>
+        <a href="https://github.com/chemdatalab/2D-permeability-simulator" target="_blank" rel="noopener noreferrer">GitHub (MIT / CC BY 4.0)</a>
+        <span class="footer-sep">&middot;</span>
+        <span>GAČR 24-11986S &middot; ELIXIR-CZ LM2023055 &middot; IGA_PrF_2026_002</span>
+      </div>
+      <div class="footer-row footer-google">
+        <span data-i18n="footer_google_pre">This work was supported in part by Google through complimentary access to</span>
+        <a href="https://antigravity.google/" target="_blank" rel="noopener noreferrer">Google Antigravity</a>
+        <span data-i18n="footer_google_post">Ultra (Gemini) to accelerate scientific and educational software workflows; independently cross-checked with Claude Opus 5.0 and verified by the authors.</span>
+      </div>
+    </footer>
   </div>
 
   <!-- Accessible Contextual Help Modal -->
