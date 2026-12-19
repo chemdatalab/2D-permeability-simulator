@@ -1,6 +1,8 @@
 # 2D Membrane Permeability & Diffusion Simulator (Dual-Solute & Crystallization)
 
-An interactive, high-performance web application for visualizing and simulating 2D non-steady-state dual-solute diffusion, cross-solute interactions, concentration-dependent solubility limits, crystallization kinetics, and passive permeation across lipid bilayer membranes.
+An interactive, zero-install web application for visualizing and simulating 2D non-steady-state dual-solute diffusion, cross-solute interactions, concentration-dependent solubility limits, crystallization kinetics, and passive permeation across lipid bilayer membranes.
+
+> **Minimum Testable Scientific Claim:** Solves 2D finite-volume Fickian diffusion across lipid bilayers while conserving total solute mass to `< 0.001%`, matching Overton's steady-state permeability $P = K D_{\text{mem}}/d$ within `< 0.01%` across $K \in [0.15, 15.0]$, reproducing Crank's classical lag time $\tau_{\text{lag}} = d^2/(6 D_{\text{mem}})$ within `< 1.0%`, and exhibiting `< 0.01%` playback-speed variance across a $10^4\times$ rate span — verified automatically via `npm test` and `npm run benchmark`.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-00F2FE?style=for-the-badge&logo=github)](https://chemdatalab.github.io/2D-permeability-simulator/)
 [![CI Tests](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/ci.yml)
@@ -106,10 +108,23 @@ $$D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \t
 
 ---
 
-### 7. Analytical Verification Benchmark (`npm run benchmark`)
-The finite-volume tridiagonal ADI solver is quantitatively validated against exact analytical solutions via `node scripts/benchmark-analytical.js` and the CI test suite (`tests/physics.test.js`):
+### 7. Model Fidelity: Exact Physics vs. Phenomenological Models
+To keep scientific boundaries transparent for both instructors and researchers, the simulator separates exact transport equations from didactically calibrated phenomenological submodels:
 
-| Validation Check | Analytical Target | Numerical Result | Relative Error |
+| Component | Category | Basis & Role in Simulator |
+| :--- | :--- | :--- |
+| **1D/2D Fickian PDE** ($K \partial_t u = \nabla \cdot (\hat{D} \nabla u)$, $\hat{D} = K D$) | **Exact numerical PDE** | Strictly mass-conserving implicit tridiagonal ADI finite-volume solver with harmonic face averaging. |
+| **Overton $P$, Crank $\tau_{\text{lag}}$, Closed-Box Sturm–Liouville** | **Exact analytical solutions** | Directly compared against numerical solver in `scripts/benchmark-analytical.js` and the UI `Analytical Ref` overlay. |
+| **Perrin ellipsoid friction & Arrhenius $D_{\text{water}}(T)$** | **Classical physical relations** | Standard hydrodynamic shape factors (`Perrin1936`) and thermal activation scaling. |
+| **Crystallization kinetics ($k_{\text{cryst}}$ in $\text{ms}^{-1}$) & cake fouling ($r_{\text{cake}}$)** | **Phenomenological / didactic** | Damköhler-scaled ($\text{Da} \sim 1$) so precipitation and surface fouling evolve visibly alongside nanoscale bilayer permeation. |
+| **Cross-solute coupling ($\chi_{AB}$), $\gamma_{\text{mem}} = 1.6 \times 10^{-4}$, `poreCutoff`** | **Phenomenological / didactic** | Saturated Flory–Huggins-inspired coupling and empirical free-volume / steric-pore scaling for conceptual exploration. |
+
+---
+
+### 8. Numerical Verification vs. Educational Validation (`npm run benchmark`)
+- **Software & Numerical Verification (Automated, Quantitative):** The finite-volume tridiagonal ADI solver is verified on every commit against exact analytical solutions and physical invariants via `node scripts/benchmark-analytical.js` and the automated CI test suite (`tests/physics.test.js`):
+
+| Verification Check | Analytical Target | Numerical Result | Relative Error |
 | :--- | :---: | :---: | :---: |
 | **Overton linear $K$-scaling** ($K: 0.5 \to 8.0$, POPC) | $J(8.0) / J(0.5) = 16.000\times$ | $15.9998\times$ | **$-0.001\%$** |
 | **Steady-state permeability $P_{\text{num}}$** ($K \in [0.15, 15.0]$) | $P_{\text{Overton}} = K D_{\text{mem}} / d$ | Matches across $100\times$ span of $K$ | **$< 0.002\%$** |
@@ -117,6 +132,20 @@ The finite-volume tridiagonal ADI solver is quantitatively validated against exa
 | **Crank lag time $\tau_{\text{lag}}$** (DPPC Gel $4.8\text{ nm}$, $25^\circ\text{C}$) | $944.09\;\mu\text{s}$ | $952.48\;\mu\text{s}$ | **$+0.89\%$** |
 | **Closed-box Sturm–Liouville curve** ($t = 100\text{–}5000\;\mu\text{s}$) | Exact Crank / Carslaw–Jaeger | Matches Ibuprofen & Caffeine | **$< 0.3\%$** |
 | **Playback speed invariance** (`10 µs/s` – `100 ms/s`) | Invariant at $T = 300\;\mu\text{s}$ | Bit-identical across $10^4\times$ rates | **$0.0000\%$** |
+
+- **Pedagogical & Empirical Validation (In Progress):** An initial qualitative classroom deployment was conducted in December 2026 during an MSc lecture on *Thermodynamics and Transport Phenomena* (*Petroleum and Geoenergy Engineering*, Palacký University Olomouc). A formal quantitative Pre/Post concept-inventory study is prepared in [education/CLASSROOM_PILOT_30MIN_EN.md](education/CLASSROOM_PILOT_30MIN_EN.md) / [CZ](education/CLASSROOM_PILOT_30MIN_CZ.md) and has not yet been evaluated on a controlled student cohort.
+
+---
+
+## ⚠️ Limitations & Scope Boundaries
+
+To prevent misapplication outside its intended educational domain, users and instructors should note the following explicit boundaries:
+
+1. **Neutral / Effective Species Only (No pH/pKa Ionization Yet):** The current release (`v1.4.x`) models neutral or effective nonelectrolyte species and does not yet include Henderson–Hasselbalch acid–base ionization, $\log D(\text{pH})$ shifts, or electrostatic/Donnan membrane potentials. *(Explicit pH/pKa Henderson–Hasselbalch ionization and transmembrane ion trapping are planned for a future `v1.5.0` release.)*
+2. **Homogeneous 3-Layer Slab Approximation:** The lipid bilayer is represented as a homogeneous hydrophobic slab between two aqueous reservoirs rather than continuous atomistic free-energy $\Delta G(z)$ and position-dependent diffusivity $D(z)$ profiles from molecular dynamics.
+3. **Damköhler-Scaled Crystallization Clock:** Crystallization rates ($k_{\text{cryst}}$ in $\text{ms}^{-1}$) are scaled to match the nanoscale bilayer transport timescale ($\text{Da} \sim 1$) so precipitation and cake resistance can be observed in real time alongside permeation; bulk pharmaceutical nucleation typically occurs over seconds to minutes.
+4. **Scope of the 1D `Analytical Ref` Overlay:** The exact 1D Crank–Overton closed-box overlay is valid strictly for homogeneous bilayers (without a 2D aqueous pore) in *Infinite Dilution* mode at $\chi_{AB} = 0$, and is automatically hidden when a transmembrane pore is active.
+5. **Didactic Calibration Only:** Default preset parameters (`gammaMem`, `poreCutoff`, and solute presets) are calibrated for transparent physical-chemistry instruction and must not be used as clinical pharmacokinetic or dosing predictors in place of validated QSAR/PBPK/MD workflows.
 
 ---
 
@@ -258,6 +287,17 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 
 - **Software source code:** Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
 - **Educational materials (`education/`):** Distributed under the **Creative Commons Attribution 4.0 International (CC BY 4.0)** license. See [education/LICENSE](education/LICENSE) for details.
+
+---
+
+## 🛠️ Project Status, Tested Environments & Life-Cycle Plan
+
+- **Maintenance Status:** **Actively Maintained** — zero external runtime npm dependencies; static client-side ES6 modules deployed continuously via GitHub Pages.
+- **Maintainers & Governance:** Lead maintainer **Karel Berka** (`karel.berka@upol.cz`, `chemdatalab` organization) together with co-maintainers **Kateřina Storchmannová**, **Yevgen Yurenko**, **Václav Bazgier**, and **Jindřich Lněnička** (Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc). Bug reports, scientific feedback, and feature requests are tracked via [GitHub Issues](https://github.com/chemdatalab/2D-permeability-simulator/issues); pull requests require passing automated CI checks (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+- **Tested Environments:**
+  - *Browsers:* Verified in modern desktop Chromium/Chrome, Edge, and Firefox (`≥ 1280×720` viewport, Light & Dark themes, EN & CZ localization, offline-safe fallback fonts).
+  - *Automated Verification:* GitHub Actions CI runs syntax, physics unit tests, and analytical benchmarks on Ubuntu Linux (**Node.js 20 & 22**), alongside local Windows verification (**Node.js 24**).
+- **Versioning, Archival & Deprecation Policy:** Major and minor releases are archived via tagged GitHub Releases and Zenodo DOI snapshots. If active feature development concludes, the repository will be explicitly marked as *Archived (read-only)* while remaining runnable indefinitely in any browser or offline checkout with zero external backend services.
 
 ---
 
