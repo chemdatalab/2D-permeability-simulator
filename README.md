@@ -5,6 +5,7 @@ An interactive, zero-install web application for visualizing and simulating 2D n
 > **Minimum Testable Scientific Claim:** Solves 2D finite-volume Fickian diffusion across lipid bilayers while conserving total solute mass to `< 0.001%`, matching Overton's steady-state permeability $P = K D_{\text{mem}}/d$ within `< 0.01%` across $K \in [0.15, 15.0]$, reproducing Crank's classical lag time $\tau_{\text{lag}} = d^2/(6 D_{\text{mem}})$ within `< 1.0%`, and exhibiting `< 0.01%` playback-speed variance across a $10^4\times$ rate span — verified automatically via `npm test` and `npm run benchmark`.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-00F2FE?style=for-the-badge&logo=github)](https://chemdatalab.github.io/2D-permeability-simulator/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25428857.svg)](https://doi.org/10.5281/zenodo.25428857)
 [![CI Tests](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/ci.yml)
 [![JOSE Paper Draft](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/jose-paper.yml/badge.svg)](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/jose-paper.yml)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-00F5D4?style=for-the-badge)](LICENSE)
@@ -259,6 +260,7 @@ The simulator is designed for immediate classroom adoption (60–90 minute lectu
 │   └── physics.test.js             # Automated Node.js test suite (node:test, 23/23 suites passing)
 ├── package.json                    # Node.js metadata, npm test & syntax check scripts
 ├── CITATION.cff                    # Citation metadata for academic tracking
+├── .zenodo.json                    # Zenodo archival metadata (authors, ORCIDs, license, grants)
 ├── CONTRIBUTING.md                 # Contribution guidelines
 ├── CODE_OF_CONDUCT.md             # Contributor Covenant code of conduct
 ├── LICENSE                         # MIT License (software source code)
@@ -350,7 +352,7 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 - **Tested Environments:**
   - *Browsers:* Verified in modern desktop Chromium/Chrome, Edge, and Firefox (`≥ 1280×720` viewport, Light & Dark themes, EN & CZ localization, offline-safe fallback fonts).
   - *Automated Verification:* GitHub Actions CI runs syntax checks, all 23 physics unit tests, and the 5-part analytical verification benchmark across **Ubuntu Linux and Windows** on **Node.js 22 & 24**.
-- **Versioning, Archival & Deprecation Policy:** Major and minor releases are archived via tagged GitHub Releases and Zenodo DOI snapshots. If active feature development concludes, the repository will be explicitly marked as *Archived (read-only)* while remaining runnable indefinitely in any browser or offline checkout with zero external backend services.
+- **Versioning, Archival & Deprecation Policy:** Major and minor releases are archived via tagged GitHub Releases and permanent Zenodo DOI snapshots (Concept DOI: [10.5281/zenodo.25428857](https://doi.org/10.5281/zenodo.25428857); `v1.5.0`: [10.5281/zenodo.25428859](https://doi.org/10.5281/zenodo.25428859)). If active feature development concludes, the repository will be explicitly marked as *Archived (read-only)* while remaining runnable indefinitely in any browser or offline checkout with zero external backend services.
 
 ---
 

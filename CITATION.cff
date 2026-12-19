@@ -3,6 +3,14 @@ message: "If you use this software in your research or teaching, please cite it 
 title: "2D-Permeability-Simulator: An Interactive Web-Based Simulator for Teaching Membrane Permeability, Dual-Solute Diffusion, and Crystallization Kinetics"
 version: 1.5.0
 date-released: 2026-12-19
+doi: "10.5281/zenodo.25428857"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25428857"
+    description: "Zenodo Concept DOI (all versions; always resolves to latest release)"
+  - type: doi
+    value: "10.5281/zenodo.25428859"
+    description: "Zenodo archival snapshot for release v1.5.0"
 url: "https://chemdatalab.github.io/2D-permeability-simulator/"
 repository-code: "https://github.com/chemdatalab/2D-permeability-simulator"
 license: MIT
