@@ -231,8 +231,8 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 2. **Fick, A. (1855).** *Ueber Diffusion.* Poggendorff's Annalen der Physik und Chemie, 94(1), 59–86. [DOI: 10.1002/andp.18551700105](https://doi.org/10.1002/andp.18551700105)
    > *Formulation of Fick's 1st and 2nd laws of diffusion describing diffusive flux and time-dependent concentration dynamics.*
 
-3. **Diamond, J. M., & Katz, Y. (1974).** *Interpretation of nonelectrolyte permeability of bilayer membranes.* The Journal of Membrane Biology, 17(1), 121–154. [DOI: 10.1007/BF01870176](https://doi.org/10.1007/BF01870176)
-   > *Detailed thermodynamic analysis of partition coefficient K and diffusion coefficient D of nonelectrolytes across lipid bilayers, dissecting solvation and size contributions.*
+3. **Diamond, J. M., & Katz, Y. (1974).** *Interpretation of nonelectrolyte partition coefficients between dimyristoyl lecithin and water.* The Journal of Membrane Biology, 17(1), 121–154. [DOI: 10.1007/BF01870176](https://doi.org/10.1007/BF01870176)
+   > *Detailed thermodynamic analysis of partition coefficient $K$ and solvation contributions of nonelectrolytes across lipid bilayers.*
 
 4. **Marrink, S. J., & Berendsen, H. J. (1994).** *Simulation of water transport through a lipid membrane.* The Journal of Physical Chemistry, 98(15), 4155–4168. [DOI: 10.1021/j100066a040](https://doi.org/10.1021/j100066a040)
    > *Pioneering molecular dynamics simulation determining local diffusion coefficient profiles D(z) and free energy barriers $\Delta G(z)$ across phospholipid bilayers.*
@@ -240,10 +240,11 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 5. **Crank, J. (1975).** *The Mathematics of Diffusion.* 2nd Edition, Oxford University Press, Oxford. ISBN: 978-0198534112.
    > *Classic mathematical reference for analytical solutions of membrane diffusion and derivation of the permeation lag time $\tau = d^2 / (6D)$.*
 
-6. **Walter, A., & Gutknecht, J. (1986).** *Permeability of small nonelectrolytes through lipid bilayer membranes.* The Journal of Membrane Biology, 90(3), 207–217. [DOI: 10.1007/BF01870126](https://doi.org/10.1007/BF01870126)
+6. **Walter, A., & Gutknecht, J. (1986).** *Permeability of small nonelectrolytes through lipid bilayer membranes.* The Journal of Membrane Biology, 90(3), 207–217. [DOI: 10.1007/BF01870127](https://doi.org/10.1007/BF01870127)
    > *Experimental determination of small molecule permeability across planar lipid bilayer membranes and testing the limits of Overton's rule.*
 
-7. **Berka, K., et al.** *Computational studies of membrane permeability, free energy barriers, and drug transport across phospholipid bilayers.* [ORCID: 0000-0001-9472-2589](https://orcid.org/0000-0001-9472-2589)
+7. **Paloncýová, M., Vávrová, K., Sovová, Ž., DeVane, R., Otyepka, M., & Berka, K. (2015).** *Structural Changes in Ceramide Bilayers Rationalize Increased Permeation through Stratum Corneum Models with Shorter Acyl Tails.* The Journal of Physical Chemistry B, 119(30), 9811–9819. [DOI: 10.1021/acs.jpcb.5b05522](https://doi.org/10.1021/acs.jpcb.5b05522)
+   > *Molecular dynamics study linking lipid bilayer packing, acyl-chain structure, and free-energy barriers to molecular permeation across stratum corneum skin barrier models.*
 
 ---
 
