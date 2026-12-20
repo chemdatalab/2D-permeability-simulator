@@ -60,11 +60,11 @@
 
 ---
 
-## 5. Instructor Observation Log (Basis for JOSE `paper.md` Teaching Reflection)
+## 5. Instructor Observation Log (Basis for Classroom Evaluation & Manuscript Reflection)
 
 - **Date / Course / Student Level:** `____________________`
 - **Number of Students ($N$):** `____` | **Devices & Browsers (any issues?):** `____________________`
-- **Pre → Post Scores (% correct):** Q1: `___% → ___%` | Q2: `___% → ___%` | Q3: `___% → ___%`
+- **Pre → Post Scores (% correct):** Q1: `___% → ___%` | Q2: `___% → ___%` | Q3: `___% → ___%` | Q4: `___% → ___%`
 - **Mean Feedback Ratings (1–5):** Conceptual clarity: `____` | UI clarity: `____`
 - **Observed Friction Points & Subsequent UI/Worksheet Refinements:**  
   `__________________________________________________________________________`

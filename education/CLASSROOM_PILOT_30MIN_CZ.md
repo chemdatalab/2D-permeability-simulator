@@ -62,11 +62,11 @@
 
 ---
 
-## 5. Záznam vyučujícího (podklad pro sekci Teaching Use v JOSE `paper.md`)
+## 5. Záznam vyučujícího (podklad pro vyhodnocení výuky v publikaci)
 
 - **Datum / předmět / ročník:** `____________________`
 - **Počet studentů ($N$):** `____` | **Zařízení a prohlížeče (problémy?):** `____________________`
-- **Výsledky Pre → Post (% správně):** Q1: `___% → ___%` | Q2: `___% → ___%` | Q3: `___% → ___%`
+- **Výsledky Pre → Post (% správně):** Q1: `___% → ___%` | Q2: `___% → ___%` | Q3: `___% → ___%` | Q4: `___% → ___%`
 - **Průměrná zpětná vazba (1–5):** Porozumění: `____` | Srozumitelnost UI: `____`
 - **Pozorované zádrhely a provedené úpravy v UI/pracovním listu:**  
   `__________________________________________________________________________`

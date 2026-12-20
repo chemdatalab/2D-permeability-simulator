@@ -7,7 +7,6 @@ An interactive, zero-install web application for visualizing and simulating 2D n
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-00F2FE?style=for-the-badge&logo=github)](https://chemdatalab.github.io/2D-permeability-simulator/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25428857.svg)](https://doi.org/10.5281/zenodo.25428857)
 [![CI Tests](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/ci.yml)
-[![JOSE Paper Draft](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/jose-paper.yml/badge.svg)](https://github.com/chemdatalab/2D-permeability-simulator/actions/workflows/jose-paper.yml)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-00F5D4?style=for-the-badge)](LICENSE)
 [![OER License: CC BY 4.0](https://img.shields.io/badge/OER%20License-CC%20BY%204.0-lightgrey?style=for-the-badge)](education/LICENSE)
 
@@ -200,7 +199,7 @@ To prevent misapplication outside its intended educational domain, users and ins
 ## 🚀 Key Features & Highlights
 
 - **Classroom vs. Expert Modes & 1-Click Lab Scenarios**: Toggle between a streamlined **🎓 Classroom** view (with 1-click presets aligned directly to the 5 inquiry lab modules, including pH-partitioning and GI/lysosomal ion trapping) and **🔬 Expert** mode exposing all physicochemical, ionization, geometry, and bilayer parameters plus persistent source/sink paint tools.
-- **Bilingual UI (EN / CZ)**: Zero-build client-side language toggle (`EN` default for international OER / JOSE; one-click `CZ` or `?lang=cz` URL parameter for Czech classrooms).
+- **Bilingual UI (EN / CZ)**: Zero-build client-side language toggle (`EN` default for international OER; one-click `CZ` or `?lang=cz` URL parameter for Czech classrooms).
 - **Dual-Solute Simulation**: Simultaneous tracking and visualization of **Solute A (Blue, solid curve)** and **Solute B (Red, dashed curve for CVD accessibility)** with individual partition coefficients, hydrodynamic radii, and initial concentrations.
 - **Physical Regime Switch**: One-click toggle between **💧 Infinite Dilution Mode** (hiding inactive crystallization sliders) and **💎 Crystallization Mode**.
 - **Visual Crystallization & Cake Layer**: Shimmering micro-crystals on the 2D canvas and visible membrane surface crust.
@@ -217,9 +216,9 @@ To prevent misapplication outside its intended educational domain, users and ins
 
 The simulator is designed for immediate classroom adoption (60–90 minute lectures, flipped classrooms, or virtual laboratory sessions) in **Biophysics**, **Physical Chemistry**, **Biopharmaceutics**, and **Pharmacokinetics**:
 
-- **Student Lab Worksheet ([education/STUDENT_LAB_WORKSHEET.md](education/STUDENT_LAB_WORKSHEET.md)):** Four guided **Predict–Observe–Explain (POE)** modules covering (1) $K$ vs. $D$ minisimulators, (2) Overton's rule, chemical potential continuity, and lag time $\tau_{\text{lag}}$ across POPC vs. DPPC membranes, (3) BCS Class II supersaturation ("spring-and-parachute" effect) and membrane caking, and (4) dual-solute excipient interactions ($\chi_{AB}$).
+- **Student Lab Worksheet ([education/STUDENT_LAB_WORKSHEET.md](education/STUDENT_LAB_WORKSHEET.md)):** Five guided **Predict–Observe–Explain (POE)** modules covering (1) $K$ vs. $D$ minisimulators, (2) Overton's rule, chemical potential continuity, and lag time $\tau_{\text{lag}}$ across POPC vs. DPPC membranes, (3) BCS Class II supersaturation ("spring-and-parachute" effect) and membrane caking, (4) dual-solute excipient interactions ($\chi_{AB}$), and (5) Henderson–Hasselbalch pH-partitioning, zwitterions, $S(\text{pH})$, and GI/lysosomal ion trapping.
 - **Instructor Teaching Guide ([education/INSTRUCTOR_TEACHING_GUIDE.md](education/INSTRUCTOR_TEACHING_GUIDE.md)):** Misconception notes, complete solution key, and a 100-point grading rubric.
-- **30-Minute Classroom Pilot Kit ([EN](education/CLASSROOM_PILOT_30MIN_EN.md) / [CZ](education/CLASSROOM_PILOT_30MIN_CZ.md)):** Ready-to-run lecture/seminar activity with an anonymous 3-question Pre/Post concept check, instructor key, 3-item usability survey, and observation log.
+- **30-Minute Classroom Pilot Kit ([EN](education/CLASSROOM_PILOT_30MIN_EN.md) / [CZ](education/CLASSROOM_PILOT_30MIN_CZ.md)):** Ready-to-run lecture/seminar activity with an anonymous 4-question Pre/Post concept check, instructor key, 3-item usability survey, and observation log.
 - **Zero-Install Access:** Students can open the [Live Demo](https://chemdatalab.github.io/2D-permeability-simulator/) directly in any modern browser or run it offline via `python -m http.server 8080`.
 
 ---
@@ -230,8 +229,7 @@ The simulator is designed for immediate classroom adoption (60–90 minute lectu
 2D-permeability-simulator/
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml                  # Automated Node.js syntax & physics test CI
-│       └── jose-paper.yml          # OpenJournals Inara build for JOSE PDF/JATS
+│       └── ci.yml                  # Automated Node.js syntax & physics test CI (Ubuntu & Windows)
 ├── index.html                      # HTML5 layout, toolbar, regime toggle & side-by-side metrics
 ├── css/
 │   └── styles.css                  # Scientific UI styling (Light/Dark themes), responsive grid
@@ -247,9 +245,6 @@ The simulator is designed for immediate classroom adoption (60–90 minute lectu
 ├── scripts/
 │   ├── check-syntax.js             # Cross-platform Node.js ES module syntax verifier
 │   └── benchmark-analytical.js     # Overton P, Crank lag time & speed-invariance benchmark
-├── paper/                          # Publication package for Journal of Open Source Education (JOSE)
-│   ├── paper.md                    # JOSE submission manuscript
-│   └── paper.bib                   # BibTeX references
 ├── education/                      # Open Educational Resources (OER) Package (CC-BY-4.0)
 │   ├── LICENSE                     # Creative Commons Attribution 4.0 (CC BY 4.0) license
 │   ├── CLASSROOM_PILOT_30MIN_EN.md # 30-minute lecture/seminar pilot & Pre/Post check (EN)

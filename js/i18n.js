@@ -1,6 +1,6 @@
 /**
  * i18n.js - Lightweight zero-build EN/CZ localization and contextual (i) help content.
- * Default language is English (for JOSE & international OER); Czech can be toggled
+ * Default language is English (for international OER); Czech can be toggled
  * with 1 click or preselected via URL query ?lang=cz (e.g. for UPOL classroom pilot).
  */
 
