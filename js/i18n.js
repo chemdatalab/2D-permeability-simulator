@@ -303,7 +303,7 @@ export const TRANSLATIONS = {
     hint_default: 'Porovnejte slabou kyselinu Ibuprofen (pKa 4,45, logP +3,50 → D(7,4) = 3,54) a neutrální Kofein (logP −0,07 → D = 0,85) při fyziologickém pH 7,4.',
     hint_lab_popc_dilute: 'Přepněte 1D graf mezi C(x) a škálovanou koncentrací u(x) = C/K a ověřte, jak spojitost u (a chemického potenciálu μ = μ° + RT ln u) vysvětluje skok na rozhraní.',
     hint_lab_dppc_gel: 'Všimněte si, jak uspořádaná gelová fáze (S = 0,90, η = 0,15, d = 4,8 nm) sníží D_mem a výrazně prodlouží lag time τ_lag oproti tekuté POPC.',
-    hint_lab_bcs2_cryst: 'Sledujte, jak přesycený neutrální BCS II Karbamazepin (C₀ = 3,0 mM > S₀ = 1,0 mM) krystalizuje, vytváří povrchový cake layer a zplošťuje akumulaci v receptoru.',
+    hint_lab_bcs2_cryst: 'Sledujte, jak přesycený neutrální BCS II Karbamazepin (C₀ = 3,0 mM > S₀ = 1,0 mM) krystalizuje, vytváří povrchový cake layer a zplošťuje akumulaci v cílové komoře.',
     hint_lab_crowding: 'Kladné χ_AB = +0,80 modeluje sterické stěsnání: vysoká koncentrace látky B zpomaluje difuzi látky A přes rozhraní.',
     hint_lab_cotransport: 'Záporné χ_AB = −0,60 modeluje urychlovač průniku / ko-rozpouštědlo, které usnadňuje transport přes membránu.',
     hint_lab_ph_partition: 'Měňte pH od 2 do 10: slabá kyselina Ibuprofen (pKa 4,45) prudce klesá nad pKa, zatímco zwitterion Cetirizin (pKa 2,9 / 8,0) má nízkou zvonovitou permeabilitu s maximem v pI = 5,45.',
@@ -339,11 +339,11 @@ export const TRANSLATIONS = {
     // Chamber Bar
     chamber_donor: '💧 DONOR',
     chamber_membrane: '🛡️ LIPIDOVÁ MEMBRÁNA',
-    chamber_receiver: '💧 RECEPTOR',
+    chamber_receiver: '💧 CÍLOVÁ KOMORA',
     badge_cake: '⚠️ Cake vrstva',
     badge_pore: '⚡ Vodný pór',
     canvas_ph_donor: 'Donor pH {ph}',
-    canvas_ph_rec: 'Receptor pH {ph}',
+    canvas_ph_rec: 'Cílová komora pH {ph}',
 
     // Canvas Controls
     rate_label: 'Rychlost:',
@@ -361,10 +361,10 @@ export const TRANSLATIONS = {
     chart_btn_plot_u: 'Graf: u(x) = C/K',
     chart_btn_scale_auto: 'Lineární Y',
     chart_btn_scale_log: 'Log₁₀ Y',
-    chart_acc_title_conc: 'Akumulace v receptoru C_rec(t)',
+    chart_acc_title_conc: 'Akumulace v cílové komoře C_rec(t)',
     chart_acc_title_flux: 'Okamžitý tok J(t)',
-    chart_acc_sub_conc: 'Kumulativní koncentrace v receptorové komoře v čase',
-    chart_acc_sub_flux: 'Rychlost průniku dC_rec / dt do receptorové komory',
+    chart_acc_sub_conc: 'Kumulativní koncentrace v cílové komoře v čase',
+    chart_acc_sub_flux: 'Rychlost průniku dC_rec / dt do cílové komory',
     chart_btn_mode_conc: 'Zobrazit: Tok J(t)',
     chart_btn_mode_flux: 'Zobrazit: C_rec(t)',
     chart_btn_analytical: 'Analytika',
@@ -372,7 +372,7 @@ export const TRANSLATIONS = {
     chart_analytical_pore_note: '1D Analytika: jen pro homogenní membránu (aktivní 2D pór)',
     chart_donor_lbl: 'DONOR',
     chart_membrane_lbl: 'MEMBRÁNA',
-    chart_receiver_lbl: 'RECEPTOR',
+    chart_receiver_lbl: 'CÍLOVÁ KOMORA',
     chart_xaxis_pos: 'Poloha napříč membránou (x)',
     chart_total_time: 'Uplynulý čas: {t}',
     chart_solute_A: 'Látka A',
@@ -394,7 +394,7 @@ export const TRANSLATIONS = {
     m_csat: 'Ef. rozpustnost C_sat(pH_D)',
     m_precip: 'Podíl sraženiny',
     m_lag: 'Lag time dvojvrstvy (τ_lag)',
-    metrics_timescale_note: 'Fyzikální čas dvojvrstvy: τ_lag = d² / (6 D_mem) (konstantní donor, jímka v receptoru, prázdná membrána) odpovídá grafu C_rec(t).',
+    metrics_timescale_note: 'Fyzikální čas dvojvrstvy: τ_lag = d² / (6 D_mem) (konstantní donor, jímka v cílové komoře, prázdná membrána) odpovídá grafu C_rec(t).',
 
     // Sidebar Controls
     sidebar_title: 'Parametry simulace',
@@ -410,7 +410,7 @@ export const TRANSLATIONS = {
     ph_btn_lysosome: 'Lysozom 7,4→5',
     lbl_ph_donor: 'pH donoru (pH_D)',
     lbl_ph_link: 'Symetrické pH (pH_D = pH_R)',
-    lbl_ph_receiver: 'pH receptoru (pH_R)',
+    lbl_ph_receiver: 'pH cílové komory (pH_R)',
     warn_pore_asym: '⚠️ Otevřený vodný pór propouští ionty po spádu ∇C a ruší transmembránový ion trapping.',
     lbl_ion_type: 'Acidobazická ionizace',
     ion_neutral: '⚪ Neutrální',
@@ -707,7 +707,7 @@ export const HELP_TOPICS = {
     },
     cz: {
       title: 'Asymetrický pH gradient a transmembránový ion trapping',
-      body: 'Pokud se pH donoru a receptoru liší (pH_D ≠ pH_R), hydrofobním jádrem přechází pouze neionizovaná forma až do rovnováhy u_neutral,D = u_neutral,R. Celková koncentrace se proto hromadí na té straně, kde je látka více ionizovaná: C_R / C_D = f₀(pH_D) / f₀(pH_R) (zákon Shore–Brodie–Hogben).',
+      body: 'Pokud se pH donorové a cílové komory liší (pH_D ≠ pH_R), hydrofobním jádrem přechází pouze neionizovaná forma až do rovnováhy u_neutral,D = u_neutral,R. Celková koncentrace se proto hromadí na té straně, kde je látka více ionizovaná: C_R / C_D = f₀(pH_D) / f₀(pH_R) (zákon Shore–Brodie–Hogben).',
       impact: 'Zkuste Žaludek pH 2,0 → Krev pH 7,4: kyselý Ibuprofen se v krvi zachytí 889×, zatímco bazický Lidocain zůstává v žaludku. Při Krev 7,4 → Lysozom 5,0 se slabá báze Propranolol hromadí 249× v kyselém lysozomu! Otevření vodného póru umožní únik iontů po spádu ∇C a ion trapping zruší.'
     }
   }
