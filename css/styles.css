@@ -71,7 +71,16 @@
 }
 
 /* Mode & Regime Visibility Helpers */
+[data-ui-mode="basic"] .expert-only,
+[data-ui-mode="basic"] .classroom-plus {
+  display: none !important;
+}
+
 [data-ui-mode="classroom"] .expert-only {
+  display: none !important;
+}
+
+html:not([data-ui-mode="basic"]) .basic-only {
   display: none !important;
 }
 
@@ -81,6 +90,219 @@
 
 [data-ionization="off"] .ion-only {
   display: none !important;
+}
+
+/* ============================================================================
+   Basic Mode Explainer Card, Curated Examples & Live Trend Chips
+   ============================================================================ */
+.basic-explainer-card {
+  flex: 1 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 2px;
+}
+
+.basic-explainer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.basic-idea-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 360px;
+  min-width: 0;
+  font-size: 0.83rem;
+  font-weight: 500;
+  color: var(--text-main);
+  line-height: 1.38;
+}
+
+.basic-idea-badge {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  font-weight: 700;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .basic-idea-badge {
+  background: rgba(5, 150, 105, 0.12);
+  color: #047857;
+  border-color: rgba(5, 150, 105, 0.35);
+}
+
+.basic-watch-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.basic-watch-label {
+  font-weight: 700;
+  color: var(--accent-cyan);
+  flex-shrink: 0;
+}
+
+.basic-trend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  background: rgba(0, 242, 254, 0.12);
+  border: 1px solid var(--border-highlight);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .basic-trend-pill {
+  background: rgba(2, 132, 199, 0.10);
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.35);
+}
+
+.basic-examples-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.btn-basic-scenario {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-main);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-basic-scenario:hover {
+  background: var(--bg-subtle-hover);
+  color: var(--text-main);
+  border-color: var(--border-highlight);
+}
+
+.btn-basic-scenario.active {
+  background: rgba(0, 242, 254, 0.15);
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+  box-shadow: inset 3px 0 0 var(--accent-cyan);
+}
+
+[data-theme="light"] .btn-basic-scenario.active {
+  background: rgba(2, 132, 199, 0.11);
+  border-color: #0284c7;
+  color: #0369a1;
+  box-shadow: inset 3px 0 0 #0284c7;
+}
+
+.btn-basic-speed {
+  white-space: nowrap;
+}
+
+.btn-basic-speed.active {
+  background: rgba(0, 242, 254, 0.16);
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+[data-theme="light"] .btn-basic-speed.active {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+.btn-link-expand {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  color: var(--accent-cyan);
+  font-family: var(--font-main);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 2px 0;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-link-expand:hover {
+  text-decoration: underline;
+}
+
+.btn-upgrade-mode {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-highlight);
+  background: rgba(0, 242, 254, 0.06);
+  color: var(--accent-cyan);
+  font-family: var(--font-main);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-upgrade-mode:hover {
+  background: rgba(0, 242, 254, 0.14);
+}
+
+[data-theme="light"] .btn-upgrade-mode {
+  background: rgba(2, 132, 199, 0.06);
+  color: #0369a1;
+}
+
+.chart-title-with-chip {
+  flex-wrap: wrap;
+}
+
+.chart-trend-chip {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--accent-teal);
+  background: rgba(45, 212, 191, 0.13);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  border-radius: 999px;
+  padding: 1px 7px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.chart-trend-chip:empty {
+  display: none;
+}
+
+[data-theme="light"] .chart-trend-chip {
+  color: #0f766e;
+  background: rgba(15, 118, 110, 0.09);
+  border-color: rgba(15, 118, 110, 0.3);
 }
 
 .ph-preset-bar {
@@ -1195,8 +1417,55 @@ select:hover, select:focus {
   font-weight: 700;
 }
 
-.metrics-table tr.row-highlight {
-  background: rgba(56, 189, 248, 0.08);
+.metrics-table tr.row-highlight,
+.metrics-table tr.row-focus {
+  background: rgba(56, 189, 248, 0.10);
+  box-shadow: inset 3px 0 0 var(--accent-cyan);
+}
+
+[data-theme="light"] .metrics-table tr.row-focus {
+  background: rgba(2, 132, 199, 0.09);
+  box-shadow: inset 3px 0 0 #0284c7;
+}
+
+.metrics-table tr.row-focus td:first-child {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.focus-badge {
+  display: none;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  background: rgba(0, 242, 254, 0.15);
+  border: 1px solid var(--border-highlight);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .focus-badge {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.12);
+}
+
+.metrics-table tr.row-focus .focus-badge {
+  display: inline-block;
+}
+
+[data-ui-mode="basic"] .metrics-card:not(.show-all-metrics) .metrics-table tbody tr:not(.row-focus) {
+  display: none;
+}
+
+[data-ui-mode="classroom"] .metrics-table tbody tr:not(.row-focus) {
+  opacity: 0.72;
+}
+
+[data-ui-mode="classroom"] .metrics-table tbody tr:not(.row-focus):hover {
+  opacity: 1;
 }
 
 .formula-box {

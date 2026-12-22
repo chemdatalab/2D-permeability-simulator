@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PhysicsEngine } from '../js/physics.js';
-import { LAB_SCENARIOS, LIPID_PRESETS, SPEED_PRESETS } from '../js/presets.js';
+import { LAB_SCENARIOS, LIPID_PRESETS, SPEED_PRESETS, VALID_METRIC_KEYS } from '../js/presets.js';
 import { TRANSLATIONS, HELP_TOPICS } from '../js/i18n.js';
 
 function totalMass(freeArr, precipArr = null) {
@@ -770,6 +770,21 @@ test('23. Henderson–Hasselbalch solubility S(pH) precipitation/redissolution &
   for (let i = 0; i < ext.C_A.length; i++) {
     assert.ok(Number.isFinite(ext.C_A[i]) && ext.C_A[i] >= -1e-12);
     assert.ok(Number.isFinite(ext.C_B[i]) && ext.C_B[i] >= -1e-12);
+  }
+});
+
+test('24. Every scenario defines valid focusMetrics, plain-language basicExplainKey, and watchTrendKey in EN & CZ', () => {
+  const validKeys = new Set(VALID_METRIC_KEYS);
+  for (const [id, sc] of Object.entries(LAB_SCENARIOS)) {
+    assert.ok(Array.isArray(sc.focusMetrics) && sc.focusMetrics.length >= 2 && sc.focusMetrics.length <= 3,
+      `Scenario ${id} must define 2-3 focusMetrics`);
+    for (const mk of sc.focusMetrics) {
+      assert.ok(validKeys.has(mk), `Scenario ${id} has invalid focusMetric key: ${mk}`);
+    }
+    assert.ok(sc.basicExplainKey && TRANSLATIONS.en[sc.basicExplainKey] && TRANSLATIONS.cz[sc.basicExplainKey],
+      `Scenario ${id} missing EN/CZ basicExplainKey: ${sc.basicExplainKey}`);
+    assert.ok(sc.watchTrendKey && TRANSLATIONS.en[sc.watchTrendKey] && TRANSLATIONS.cz[sc.watchTrendKey],
+      `Scenario ${id} missing EN/CZ watchTrendKey: ${sc.watchTrendKey}`);
   }
 });
 

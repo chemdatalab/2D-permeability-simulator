@@ -154,11 +154,18 @@ export const MINISIM_K_PRESETS = {
  * Every scenario starts from cloneDefaultParams() and applies only its overrides,
  * guaranteeing zero state leakage when switching back and forth.
  */
+export const VALID_METRIC_KEYS = [
+  'dwat', 'dmem', 'peff', 'logk', 'logd', 'f0', 'trap', 'logp', 'csat', 'precip', 'lag'
+];
+
 export const LAB_SCENARIOS = {
   // Classroom Lab Scenarios (1-click alignment with STUDENT_LAB_WORKSHEET & 30-min Pilot)
   lab_popc_dilute: {
     group: 'lab',
     hintKey: 'hint_lab_popc_dilute',
+    focusMetrics: ['peff', 'logd', 'lag'],
+    basicExplainKey: 'basic_explain_lab_popc_dilute',
+    watchTrendKey: 'watch_trend_lab_popc_dilute',
     overrides: {
       regime: 'infinite_dilution',
       ionizationEnabled: true,
@@ -174,6 +181,9 @@ export const LAB_SCENARIOS = {
   lab_dppc_gel: {
     group: 'lab',
     hintKey: 'hint_lab_dppc_gel',
+    focusMetrics: ['lag', 'dmem', 'peff'],
+    basicExplainKey: 'basic_explain_lab_dppc_gel',
+    watchTrendKey: 'watch_trend_lab_dppc_gel',
     overrides: {
       regime: 'infinite_dilution',
       ionizationEnabled: true,
@@ -189,6 +199,9 @@ export const LAB_SCENARIOS = {
   lab_bcs2_cryst: {
     group: 'lab',
     hintKey: 'hint_lab_bcs2_cryst',
+    focusMetrics: ['precip', 'csat', 'peff'],
+    basicExplainKey: 'basic_explain_lab_bcs2_cryst',
+    watchTrendKey: 'watch_trend_lab_bcs2_cryst',
     overrides: {
       regime: 'crystallization',
       ionizationEnabled: true,
@@ -211,6 +224,9 @@ export const LAB_SCENARIOS = {
   lab_crowding: {
     group: 'lab',
     hintKey: 'hint_lab_crowding',
+    focusMetrics: ['peff', 'dmem', 'lag'],
+    basicExplainKey: 'basic_explain_lab_crowding',
+    watchTrendKey: 'watch_trend_lab_crowding',
     overrides: {
       regime: 'infinite_dilution',
       ionizationEnabled: true,
@@ -228,6 +244,9 @@ export const LAB_SCENARIOS = {
   lab_cotransport: {
     group: 'lab',
     hintKey: 'hint_lab_cotransport',
+    focusMetrics: ['peff', 'dmem', 'lag'],
+    basicExplainKey: 'basic_explain_lab_cotransport',
+    watchTrendKey: 'watch_trend_lab_cotransport',
     overrides: {
       regime: 'infinite_dilution',
       ionizationEnabled: true,
@@ -245,6 +264,9 @@ export const LAB_SCENARIOS = {
   lab_ph_partition: {
     group: 'lab',
     hintKey: 'hint_lab_ph_partition',
+    focusMetrics: ['logd', 'f0', 'peff'],
+    basicExplainKey: 'basic_explain_lab_ph_partition',
+    watchTrendKey: 'watch_trend_lab_ph_partition',
     overrides: {
       regime: 'infinite_dilution',
       ionizationEnabled: true,
@@ -262,6 +284,9 @@ export const LAB_SCENARIOS = {
   lab_ion_trapping: {
     group: 'lab',
     hintKey: 'hint_lab_ion_trapping',
+    focusMetrics: ['trap', 'f0', 'peff'],
+    basicExplainKey: 'basic_explain_lab_ion_trapping',
+    watchTrendKey: 'watch_trend_lab_ion_trapping',
     overrides: {
       regime: 'infinite_dilution',
       ionizationEnabled: true,
@@ -279,6 +304,9 @@ export const LAB_SCENARIOS = {
   lab_lysosome_trapping: {
     group: 'lab',
     hintKey: 'hint_lab_lysosome_trapping',
+    focusMetrics: ['trap', 'f0', 'peff'],
+    basicExplainKey: 'basic_explain_lab_lysosome_trapping',
+    watchTrendKey: 'watch_trend_lab_lysosome_trapping',
     overrides: {
       regime: 'infinite_dilution',
       ionizationEnabled: true,
@@ -298,11 +326,17 @@ export const LAB_SCENARIOS = {
   default: {
     group: 'general',
     hintKey: 'hint_default',
+    focusMetrics: ['peff', 'logd', 'lag'],
+    basicExplainKey: 'basic_explain_default',
+    watchTrendKey: 'watch_trend_default',
     overrides: {}
   },
   lipophilic: {
     group: 'general',
     hintKey: 'hint_lipophilic',
+    focusMetrics: ['logd', 'f0', 'peff'],
+    basicExplainKey: 'basic_explain_lipophilic',
+    watchTrendKey: 'watch_trend_lipophilic',
     overrides: {
       soluteA: { ...SOLUTE_PRESETS.propranolol, initialConc: 1.5 },
       soluteB: { ...SOLUTE_PRESETS.caffeine, initialConc: 1.0 }
@@ -311,6 +345,9 @@ export const LAB_SCENARIOS = {
   hydrophilic: {
     group: 'general',
     hintKey: 'hint_hydrophilic',
+    focusMetrics: ['logd', 'f0', 'peff'],
+    basicExplainKey: 'basic_explain_hydrophilic',
+    watchTrendKey: 'watch_trend_hydrophilic',
     overrides: {
       soluteA: { ...SOLUTE_PRESETS.cetirizine, initialConc: 1.5 },
       soluteB: { ...SOLUTE_PRESETS.ion, initialConc: 1.0 },
@@ -320,6 +357,9 @@ export const LAB_SCENARIOS = {
   ordered_gel: {
     group: 'general',
     hintKey: 'hint_lab_dppc_gel',
+    focusMetrics: ['lag', 'dmem', 'peff'],
+    basicExplainKey: 'basic_explain_ordered_gel',
+    watchTrendKey: 'watch_trend_ordered_gel',
     overrides: {
       lipidPreset: 'dppc_gel',
       ...LIPID_PRESETS.dppc_gel,
@@ -329,6 +369,9 @@ export const LAB_SCENARIOS = {
   fluid_disordered: {
     group: 'general',
     hintKey: 'hint_fluid_disordered',
+    focusMetrics: ['lag', 'dmem', 'peff'],
+    basicExplainKey: 'basic_explain_fluid_disordered',
+    watchTrendKey: 'watch_trend_fluid_disordered',
     overrides: {
       lipidPreset: 'popc',
       order: 0.20,
@@ -341,6 +384,9 @@ export const LAB_SCENARIOS = {
   transmembrane_channel: {
     group: 'general',
     hintKey: 'hint_channel',
+    focusMetrics: ['peff', 'dmem', 'lag'],
+    basicExplainKey: 'basic_explain_transmembrane_channel',
+    watchTrendKey: 'watch_trend_transmembrane_channel',
     overrides: {
       hasChannel: true,
       speedMultiplier: 1e-5

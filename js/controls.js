@@ -19,6 +19,8 @@ export class ControlsManager {
     this.activePaintTool = 'source'; // 'source' | 'sink' | 'erase'
     this.paintTarget = 'both';       // 'both' | 'A' | 'B'
     this.uiMode = this.detectInitialUiMode();
+    this.basicSpeedFast = false;
+    this.basicBaseRate = this.physics.params.speedMultiplier || 1e-4;
 
     this.initEventListeners();
     this.setUiMode(this.uiMode, false);
@@ -33,11 +35,16 @@ export class ControlsManager {
   }
 
   detectInitialUiMode() {
+    if (typeof window !== 'undefined' && window.location) {
+      const params = new URLSearchParams(window.location.search);
+      const urlMode = (params.get('mode') || '').toLowerCase();
+      if (urlMode === 'basic' || urlMode === 'classroom' || urlMode === 'expert') return urlMode;
+    }
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem('permeability_ui_mode');
-      if (saved === 'classroom' || saved === 'expert') return saved;
+      if (saved === 'basic' || saved === 'classroom' || saved === 'expert') return saved;
     }
-    return 'classroom';
+    return 'basic';
   }
 
   notifyChange() {
@@ -47,14 +54,20 @@ export class ControlsManager {
   }
 
   setUiMode(mode, notify = true) {
-    this.uiMode = mode === 'expert' ? 'expert' : 'classroom';
+    const normalized = (mode === 'expert' || mode === 'classroom' || mode === 'basic') ? mode : 'basic';
+    this.uiMode = normalized;
     document.documentElement.setAttribute('data-ui-mode', this.uiMode);
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('permeability_ui_mode', this.uiMode);
     }
 
+    const btnBasic = document.getElementById('btn-mode-basic');
     const btnClass = document.getElementById('btn-mode-classroom');
     const btnExpert = document.getElementById('btn-mode-expert');
+    if (btnBasic) {
+      btnBasic.classList.toggle('active', this.uiMode === 'basic');
+      btnBasic.setAttribute('aria-pressed', String(this.uiMode === 'basic'));
+    }
     if (btnClass) {
       btnClass.classList.toggle('active', this.uiMode === 'classroom');
       btnClass.setAttribute('aria-pressed', String(this.uiMode === 'classroom'));
@@ -66,11 +79,34 @@ export class ControlsManager {
 
     const desc = document.getElementById('sidebar-desc');
     if (desc) {
-      desc.textContent = this.uiMode === 'classroom'
-        ? this.t('sidebar_desc_classroom')
-        : this.t('sidebar_desc_expert');
+      const descKey = this.uiMode === 'basic'
+        ? 'sidebar_desc_basic'
+        : (this.uiMode === 'classroom' ? 'sidebar_desc_classroom' : 'sidebar_desc_expert');
+      desc.textContent = this.t(descKey);
     }
 
+    if (this.uiMode === 'basic') {
+      // Ensure hidden Interactions tab is never left active
+      const tabInteract = document.getElementById('tab-interact');
+      const tabSolA = document.getElementById('tab-soluteA');
+      if (tabInteract && tabInteract.classList.contains('active') && tabSolA) {
+        tabSolA.click();
+      }
+      if (this.charts) {
+        this.charts.profileScaleMode = 'auto';
+        this.charts.fluxPlotMode = 'conc';
+      }
+      const metricsCard = document.querySelector('.metrics-card');
+      const btnExpand = document.getElementById('btn-toggle-all-metrics');
+      if (metricsCard) metricsCard.classList.remove('show-all-metrics');
+      if (btnExpand) {
+        btnExpand.setAttribute('aria-expanded', 'false');
+        btnExpand.textContent = this.t('basic_show_all_metrics');
+      }
+    }
+
+    this.updateScenarioHint();
+    this.updateMetricsUI();
     if (notify) this.notifyChange();
   }
 
@@ -94,10 +130,21 @@ export class ControlsManager {
   }
 
   updateScenarioHint() {
-    const el = document.getElementById('scenario-hint-text');
-    if (!el) return;
     const scenario = LAB_SCENARIOS[this.physics.currentScenario] || LAB_SCENARIOS.default;
-    el.textContent = this.t(scenario.hintKey || 'hint_default');
+    const el = document.getElementById('scenario-hint-text');
+    if (el) el.textContent = this.t(scenario.hintKey || 'hint_default');
+
+    const basicExplain = document.getElementById('basic-explain-text');
+    if (basicExplain) basicExplain.textContent = this.t(scenario.basicExplainKey || 'basic_explain_default');
+
+    const basicWatch = document.getElementById('basic-watch-text');
+    if (basicWatch) basicWatch.textContent = this.t(scenario.watchTrendKey || 'watch_trend_default');
+
+    document.querySelectorAll('.btn-basic-scenario').forEach((btn) => {
+      const isActive = btn.dataset.basicScenario === this.physics.currentScenario;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    });
   }
 
   refreshLanguage() {
@@ -105,15 +152,80 @@ export class ControlsManager {
     this.syncSlidersFromPhysics();
     this.updateScenarioHint();
     this.updateMetricsUI();
+    this.syncBasicSpeedButton();
+    const metricsCard = document.querySelector('.metrics-card');
+    const btnExpand = document.getElementById('btn-toggle-all-metrics');
+    if (btnExpand && metricsCard) {
+      const expanded = metricsCard.classList.contains('show-all-metrics');
+      btnExpand.textContent = this.t(expanded ? 'basic_hide_extra_metrics' : 'basic_show_all_metrics');
+    }
     this.render.updateLegend();
   }
 
+  syncBasicSpeedButton() {
+    const btn = document.getElementById('btn-basic-speed');
+    if (!btn) return;
+    btn.classList.toggle('active', this.basicSpeedFast);
+    btn.setAttribute('aria-pressed', String(this.basicSpeedFast));
+    btn.textContent = this.t(this.basicSpeedFast ? 'basic_speed_10x' : 'basic_speed_1x');
+  }
+
+  applyScenarioAndSync(scenarioId) {
+    this.physics.applyScenario(scenarioId);
+    const presetSelect = document.getElementById('preset-select');
+    if (presetSelect) presetSelect.value = scenarioId;
+    this.basicBaseRate = this.physics.params.speedMultiplier || 1e-4;
+    this.basicSpeedFast = false;
+    this.syncBasicSpeedButton();
+    this.syncRegimeUI();
+    this.syncSlidersFromPhysics();
+    this.syncSpeedUI(this.physics.params.speedMultiplier);
+    this.updateScenarioHint();
+    this.render.updateLegend();
+    this.notifyChange();
+  }
+
   initEventListeners() {
-    // 0. Classroom vs Expert Mode Toggle
+    // 0. Basic vs Classroom vs Expert Mode Toggle
+    const btnModeBasic = document.getElementById('btn-mode-basic');
     const btnModeClassroom = document.getElementById('btn-mode-classroom');
     const btnModeExpert = document.getElementById('btn-mode-expert');
+    const btnBasicToClassroom = document.getElementById('btn-basic-to-classroom');
+    if (btnModeBasic) btnModeBasic.addEventListener('click', () => this.setUiMode('basic'));
     if (btnModeClassroom) btnModeClassroom.addEventListener('click', () => this.setUiMode('classroom'));
     if (btnModeExpert) btnModeExpert.addEventListener('click', () => this.setUiMode('expert'));
+    if (btnBasicToClassroom) btnBasicToClassroom.addEventListener('click', () => this.setUiMode('classroom'));
+
+    // 0a. Basic Mode Quick Examples, Speed Toggle & Expandable Metrics
+    document.querySelectorAll('.btn-basic-scenario').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const scId = btn.dataset.basicScenario;
+        if (scId) this.applyScenarioAndSync(scId);
+      });
+    });
+
+    const btnBasicSpeed = document.getElementById('btn-basic-speed');
+    if (btnBasicSpeed) {
+      btnBasicSpeed.addEventListener('click', () => {
+        this.basicSpeedFast = !this.basicSpeedFast;
+        const target = this.basicSpeedFast
+          ? Math.min(SPEED_RANGE.max, this.basicBaseRate * 10)
+          : this.basicBaseRate;
+        this.syncSpeedUI(target);
+        this.syncBasicSpeedButton();
+      });
+    }
+
+    const btnExpandMetrics = document.getElementById('btn-toggle-all-metrics');
+    if (btnExpandMetrics) {
+      btnExpandMetrics.addEventListener('click', () => {
+        const card = document.querySelector('.metrics-card');
+        if (!card) return;
+        const expanded = card.classList.toggle('show-all-metrics');
+        btnExpandMetrics.setAttribute('aria-expanded', String(expanded));
+        btnExpandMetrics.textContent = this.t(expanded ? 'basic_hide_extra_metrics' : 'basic_show_all_metrics');
+      });
+    }
 
     // 0b. Language Toggle (EN / CZ)
     const btnLangEn = document.getElementById('btn-lang-en');
@@ -152,13 +264,7 @@ export class ControlsManager {
     const presetSelect = document.getElementById('preset-select');
     if (presetSelect) {
       presetSelect.addEventListener('change', (e) => {
-        this.physics.applyScenario(e.target.value);
-        this.syncRegimeUI();
-        this.syncSlidersFromPhysics();
-        this.syncSpeedUI(this.physics.params.speedMultiplier);
-        this.updateScenarioHint();
-        this.render.updateLegend();
-        this.notifyChange();
+        this.applyScenarioAndSync(e.target.value);
       });
     }
 
@@ -655,6 +761,7 @@ export class ControlsManager {
         btnToggleQuantity.classList.toggle('active', isU);
         btnToggleQuantity.setAttribute('aria-pressed', String(isU));
         this.charts.update();
+        this.updateFocusHighlighting(this.physics.getCalculatedMetrics());
       });
     }
 
@@ -1016,5 +1123,87 @@ export class ControlsManager {
     setElemText('m-sat-B', `${metrics.soluteB.solubilityLimit} mM`);
     setElemText('m-precip-B', `${metrics.soluteB.precipPct} %`);
     setElemText('m-lag-B', metrics.soluteB.lagTimePhys);
+
+    this.updateFocusHighlighting(metrics);
+  }
+
+  updateFocusHighlighting(metrics) {
+    const scenario = LAB_SCENARIOS[this.physics.currentScenario] || LAB_SCENARIOS.default;
+    const p = this.physics.params;
+    const focusSet = new Set(scenario.focusMetrics || ['peff', 'logd', 'lag']);
+
+    const precipA = parseFloat(metrics.soluteA.precipPct) || 0;
+    const precipB = parseFloat(metrics.soluteB.precipPct) || 0;
+    const maxPrecip = Math.max(precipA, precipB);
+    const anyAsym = metrics.soluteA.isAsymmetric || metrics.soluteB.isAsymmetric;
+
+    if (p.regime === 'crystallization' && maxPrecip >= 2.0) focusSet.add('precip');
+    if (anyAsym) focusSet.add('trap');
+
+    document.querySelectorAll('.metrics-table tbody tr[data-metric-key]').forEach((row) => {
+      const key = row.getAttribute('data-metric-key');
+      row.classList.toggle('row-focus', focusSet.has(key));
+    });
+
+    // Live trend pill for Basic explainer card
+    const trendPill = document.getElementById('basic-live-trend-pill');
+    if (trendPill) {
+      let trendText = '';
+      if (p.hasChannel) {
+        trendText = this.t('trend_pore_open');
+      } else if (anyAsym) {
+        const trapA = parseFloat(metrics.soluteA.trapRatioVal ?? metrics.soluteA.trapRatioStr) || 1;
+        const trapB = parseFloat(metrics.soluteB.trapRatioVal ?? metrics.soluteB.trapRatioStr) || 1;
+        if (trapA >= trapB && trapA > 1.5) {
+          trendText = this.t('trend_ion_trap_active', { who: 'A', ratio: trapA >= 10 ? trapA.toFixed(0) : trapA.toFixed(1) });
+        } else if (trapB > 1.5) {
+          trendText = this.t('trend_ion_trap_active', { who: 'B', ratio: trapB >= 10 ? trapB.toFixed(0) : trapB.toFixed(1) });
+        }
+      } else if (p.regime === 'crystallization' && maxPrecip >= 5.0) {
+        trendText = this.t('trend_cryst_active', { pct: maxPrecip.toFixed(0) });
+      }
+      if (!trendText) {
+        const pA = Math.max(1e-18, metrics.soluteA.P_val || 0);
+        const pB = Math.max(1e-18, metrics.soluteB.P_val || 0);
+        const ratio = pA >= pB ? pA / pB : pB / pA;
+        if (ratio >= 1.35) {
+          const faster = pA >= pB ? 'A' : 'B';
+          const slower = pA >= pB ? 'B' : 'A';
+          const ratioStr = ratio >= 100 ? ratio.toFixed(0) : (ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1));
+          trendText = this.t('trend_faster_ratio', { faster, slower, ratio: ratioStr });
+        } else {
+          trendText = this.t('trend_similar_speed');
+        }
+      }
+      trendPill.textContent = trendText;
+    }
+
+    // Concise chart header trend chips
+    const profileChip = document.getElementById('profile-trend-chip');
+    if (profileChip && this.charts) {
+      if (this.charts.profileQuantity === 'u') {
+        profileChip.textContent = this.t('chip_profile_u');
+      } else if (p.regime === 'crystallization' && maxPrecip >= 5.0) {
+        profileChip.textContent = this.t('chip_profile_cake');
+      } else {
+        profileChip.textContent = this.t('chip_profile_jump');
+      }
+    }
+
+    const fluxChip = document.getElementById('flux-trend-chip');
+    if (fluxChip) {
+      if (p.hasChannel) {
+        fluxChip.textContent = this.t('chip_flux_pore');
+      } else if (anyAsym) {
+        const trapA = parseFloat(metrics.soluteA.trapRatioVal ?? metrics.soluteA.trapRatioStr) || 1;
+        const trapB = parseFloat(metrics.soluteB.trapRatioVal ?? metrics.soluteB.trapRatioStr) || 1;
+        const maxTrap = Math.max(trapA, trapB);
+        fluxChip.textContent = maxTrap > 1.5
+          ? this.t('chip_flux_trap', { ratio: maxTrap >= 10 ? maxTrap.toFixed(0) : maxTrap.toFixed(1) })
+          : this.t('chip_flux_lag', { lag: metrics.soluteA.lagTimePhys });
+      } else {
+        fluxChip.textContent = this.t('chip_flux_lag', { lag: metrics.soluteA.lagTimePhys });
+      }
+    }
   }
 }
