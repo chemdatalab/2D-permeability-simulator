@@ -130,7 +130,7 @@ export const TRANSLATIONS = {
     th_solB: 'Solute B',
     m_dwat: 'Water Diff. (D_wat)',
     m_dmem: 'Membrane Diff. (D_mem)',
-    m_peff: 'Effective Perm. (P_eff)',
+    m_peff: 'Intrinsic Perm. (P_eff)',
     m_logk: 'Intrinsic (log₁₀ K₀ / log P)',
     m_logd: 'Dist. log₁₀ D(pH_D)',
     m_f0: 'Neutral % (Donor / Rec)',
@@ -186,7 +186,6 @@ export const TRANSLATIONS = {
     shape_disc: '💿 Disc (Oblate Ring)',
     shape_rod: '🥖 Rod (Prolate Cylinder)',
     lbl_hydration: 'Water Hydration Shell',
-    lbl_affinity: 'Membrane Affinity',
     lbl_chi: 'Cross-Solute Interaction (χ_AB)',
     chi_attract: 'Co-Transport (χ < 0)',
     chi_crowd: 'Steric Crowding (χ > 0)',
@@ -198,7 +197,7 @@ export const TRANSLATIONS = {
     lbl_temp: 'Temperature (T)',
     lbl_order: 'Lipid Order Parameter (S)',
     lbl_fluidity: 'Membrane Fluidity (η)',
-    lbl_thickness: 'Membrane Thickness (d)',
+    lbl_thickness: 'Bilayer Thickness (d)',
     lbl_channel: 'Insert Aqueous Pore Channel',
 
     // Minisimulators
@@ -254,6 +253,8 @@ export const TRANSLATIONS = {
     limits_item3_body: 'Precipitation kinetics are scaled to the nanoscale bilayer timescale (Da ~ 1) for real-time visualization; bulk pharmaceutical nucleation unfolds over seconds to minutes.',
     limits_item4_head: 'Educational Calibration Only:',
     limits_item4_body: 'Default preset constants (γ_mem, poreCutoff, χ_AB) are didactically calibrated and do not replace clinical QSAR/PBPK/MD dosing predictors. The 1D Analytical Ref overlay applies strictly to homogeneous bilayers in Infinite Dilution at χ_AB = 0.',
+    limits_item5_head: 'No Unstirred Water Layer (UWL) — Intrinsic Permeability:',
+    limits_item5_body: 'Omits aqueous boundary-layer diffusion resistance; reported P_eff is the intrinsic bilayer permeability P_m rather than an experimentally measured apparent permeability P_app (which is UWL-capped near ~10⁻³ cm/s for highly lipophilic drugs).',
     footer_upol: 'Department of Physical Chemistry, Palacký University Olomouc',
     footer_google_pre: 'This work was supported in part by Google through complimentary access to',
     footer_google_post: 'Ultra (Gemini) to accelerate scientific and educational software workflows; independently cross-checked with Claude Opus 5.0 and verified by the authors.',
@@ -447,7 +448,7 @@ export const TRANSLATIONS = {
     th_solB: 'Látka B',
     m_dwat: 'Difuze ve vodě (D_wat)',
     m_dmem: 'Difuze v membráně (D_mem)',
-    m_peff: 'Efektivní permeab. (P_eff)',
+    m_peff: 'Vnitřní permeab. (P_eff)',
     m_logk: 'Vnitřní (log₁₀ K₀ / log P)',
     m_logd: 'Distribuce log₁₀ D(pH_D)',
     m_f0: 'Neutrální % (Donor / Rec)',
@@ -503,7 +504,6 @@ export const TRANSLATIONS = {
     shape_disc: '💿 Disk (zploštělý prstenec)',
     shape_rod: '🥖 Tyčinka (protáhlý válec)',
     lbl_hydration: 'Hydratační obal (solvatace)',
-    lbl_affinity: 'Afinita k membráně',
     lbl_chi: 'Vzájemná interakce látek (χ_AB)',
     chi_attract: 'Ko-transport (χ < 0)',
     chi_crowd: 'Sterické stěsnání (χ > 0)',
@@ -515,7 +515,7 @@ export const TRANSLATIONS = {
     lbl_temp: 'Teplota (T)',
     lbl_order: 'Parametr uspořádání lipidů (S)',
     lbl_fluidity: 'Fluidita membrány (η)',
-    lbl_thickness: 'Tloušťka membrány (d)',
+    lbl_thickness: 'Tloušťka dvojvrstvy (d)',
     lbl_channel: 'Vložit vodný pór (kanál)',
 
     // Minisimulators
@@ -571,6 +571,8 @@ export const TRANSLATIONS = {
     limits_item3_body: 'Kinetika srážení je časově škálována na nanometrovou škálu dvojvrstvy (Da ~ 1) pro vizualizaci v reálném čase; makroskopická nukleace trvá sekundy až minuty.',
     limits_item4_head: 'Pouze didaktická kalibrace:',
     limits_item4_body: 'Výchozí konstanty (γ_mem, poreCutoff, χ_AB) jsou didakticky kalibrovány a nenahrazují klinické QSAR/PBPK/MD predikce dávkování. 1D Analytical Ref platí jen pro homogenní membránu v nekonečném zředění při χ_AB = 0.',
+    limits_item5_head: 'Bez nepromíchávané vodní vrstvy (UWL) — vnitřní permeabilita:',
+    limits_item5_body: 'Model nezahrnuje difuzní odpor vodní mezní vrstvy; zobrazovaná hodnota P_eff je vnitřní (intrinsická) permeabilita dvojvrstvy P_m, nikoli experimentální zdánlivá permeabilita P_app (u silně lipofilních látek omezená UWL kolem ~10⁻³ cm/s).',
     footer_upol: 'Katedra fyzikální chemie, Univerzita Palackého v Olomouci',
     footer_google_pre: 'Tento nástroj vznikl mimo jiné díky podpoře společnosti Google prostřednictvím bezplatného přístupu ke',
     footer_google_post: 'Ultra (Gemini) pro urychlení vědeckých a výukových softwarových postupů; křížově ověřeno s Claude Opus 5.0 a autory.',
@@ -735,18 +737,6 @@ export const HELP_TOPICS = {
       title: 'Hydratační obal (solvatace)',
       body: 'Míra pevně vázaných molekul vody, které se pohybují společně s polární látkou.',
       impact: 'Silnější hydratace zvětšuje efektivní hydrodynamický poloměr a zvyšuje tření ve vodné fázi.'
-    }
-  },
-  affinity: {
-    en: {
-      title: 'Membrane Affinity',
-      body: 'Favorable hydrophobic coupling between the solute and lipid hydrocarbon acyl chains.',
-      impact: 'Modulates steric free-volume access inside the bilayer core (D_mem ∝ 0.5 + Affinity).'
-    },
-    cz: {
-      title: 'Afinita k membráně',
-      body: 'Hydrofobní kompatibilita rozpuštěné látky s uhlovodíkovými řetězci lipidové dvojvrstvy.',
-      impact: 'Ovlivňuje pohyblivost ve volném objemu membránového jádra (D_mem ∝ 0,5 + Afinita).'
     }
   },
   chiAB: {

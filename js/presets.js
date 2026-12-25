@@ -10,16 +10,18 @@
  * - Crystallization/dissolution rates (`crystRate`, `dissolRate`) are expressed in ms⁻¹
  *   so Damköhler ratios Da = k_cryst · τ_eq ~ O(1) on the bilayer transport timescale.
  *
- * Ionization & Experimental Grounding (v1.5.0):
+ * Literature-Guided Presets & Ionization (v1.5.0):
  * - `partitionK` is the intrinsic neutral/isoelectric lipid-water partition coefficient K_0 = 10^(log P).
  * - `solubilityLimit` is the intrinsic aqueous solubility S_0 [mM] of the uncharged/isoelectric form;
  *   effective pH-dependent solubility follows Henderson–Hasselbalch: S(pH) = min(S_0 / f_0(pH), 100 * S_0).
- * - Experimental reference values grounded in Avdeef (1998, 2012) and PubChem:
- *   * Ibuprofen   (acid,       pKa 4.45):      logP = +3.50 (K_0 = 3162), S_0 = 0.22 mM -> D(7.4) = 3.54, P(7.4) = 3.49e-3 cm/s
- *   * Caffeine    (neutral):                   logP = -0.07 (K_0 = 0.85), S_0 = 0.60 mM -> D(7.4) = 0.85, P(7.4) = 3.49e-4 cm/s
- *   * Lidocaine   (base,       pKa 7.90):      logP = +2.44 (K_0 = 275),  S_0 = 0.50 mM -> D(7.4) = 66.2, P(7.4) = 5.37e-2 cm/s
- *   * Propranolol (base,       pKa 9.45):      logP = +3.48 (K_0 = 3020), S_0 = 0.25 mM -> D(7.4) = 26.7, P(7.4) = 2.12e-2 cm/s
- *   * Cetirizine  (zwitterion, pKa 2.90/8.00): logK_iso = -1.30 (K_iso = 0.05), S_0 = 0.40 mM -> P(7.4) = 7.2e-6 cm/s
+ * - D_mem is decoupled from K_0 (gammaMem = 2.16e-4) so lipophilicity K affects partitioning, not core mobility.
+ * - Literature-guided reference values (Avdeef 2012, PubChem, Kučerka et al. 2011, Pagliara et al. 1998):
+ *   * Ibuprofen     (acid,       pKa 4.45):      logP = +3.50 (K_0 = 3162), S_0 = 0.22 mM  -> D(7.4) = 3.54, P_m(7.4) = 3.49e-3 cm/s
+ *   * Caffeine      (neutral):                   logP = -0.07 (K_0 = 0.85), S_0 = 110 mM   -> D(7.4) = 0.85, P_m(7.4) = 7.93e-4 cm/s
+ *   * Carbamazepine (neutral, BCS II):           K_0 = 3.50 (didactic†),    S_0 = 1.00 mM  -> P_m = 3.28e-3 cm/s (†exp. logP ≈ 2.45)
+ *   * Lidocaine     (base,       pKa 7.90):      logP = +2.44 (K_0 = 275),  S_0 = 14.0 mM  -> D(7.4) = 66.2, P_m(7.4) = 6.20e-2 cm/s
+ *   * Propranolol   (base,       pKa 9.45):      logP = +3.48 (K_0 = 3020), S_0 = 0.25 mM  -> D(7.4) = 26.7, P_m(7.4) = 2.32e-2 cm/s
+ *   * Cetirizine    (zwitterion, pKa 2.90/8.00): logK_iso = -1.30 (didactic‡), S_0 = 0.40 mM -> P_m(7.4) = 2.07e-5 cm/s (‡Pagliara 1998)
  */
 
 export const SPEED_RANGE = Object.freeze({
@@ -53,7 +55,7 @@ export const DEFAULT_PARAMS = Object.freeze({
   tempC: 37.0,               // 37°C physiological human body temperature
   order: 0.60,               // POPC lipid order parameter S
   fluidity: 0.55,            // POPC membrane fluidity eta
-  thicknessNm: 3.9,          // Hydrophobic core thickness (nm)
+  thicknessNm: 3.9,          // Overall bilayer thickness (nm) (POPC: D_HH ≈ 3.9 nm, Kučerka et al. 2011)
   hasChannel: false,         // Transmembrane aqueous pore channel
   speedMultiplier: 1e-4,     // 100 µs/s physical bilayer time per real second
 
@@ -77,7 +79,6 @@ export const DEFAULT_PARAMS = Object.freeze({
     radiusNm: 0.43,
     manualRadiusOverride: false,
     hydration: 0.20,
-    membraneAffinity: 0.85,
     solubilityLimit: 0.22,    // Intrinsic neutral solubility S_0 [mM] -> S(5.0) = 1.00 mM, S(7.4) = 22.0 mM
     crystRate: 2.50,          // ms⁻¹ (scaled Damköhler kinetics on bilayer timescale)
     dissolRate: 0.50,         // ms⁻¹
@@ -95,15 +96,14 @@ export const DEFAULT_PARAMS = Object.freeze({
     pKa2: 9.00,
     partitionK: 0.8511,       // Intrinsic K_0 = 10^(-0.07)
     initialConc: 1.0,
-    dBase25C: 2.10,
+    dBase25C: 2.30,
     soluteShape: 'sphere',
     aspectRatio: 1.0,
     mwDa: 194,
     radiusNm: 0.43,
     manualRadiusOverride: false,
     hydration: 0.65,
-    membraneAffinity: 0.15,
-    solubilityLimit: 0.60,
+    solubilityLimit: 110.0,   // Experimental aqueous solubility ~110 mM (~21.6 g/L, PubChem)
     crystRate: 2.00,          // ms⁻¹
     dissolRate: 0.60,         // ms⁻¹
     foulingFactor: 0.40,
@@ -120,17 +120,17 @@ export function cloneDefaultParams() {
 }
 
 export const SOLUTE_PRESETS = {
-  ibuprofen:     { presetKey: 'ibuprofen',     name: 'Ibuprofen',     ionType: 'acid',       pKa: 4.45, pKa2: 9.00, mwDa: 206,  soluteShape: 'disc',   aspectRatio: 2.4, partitionK: 3162.28, hydration: 0.20, membraneAffinity: 0.85, solubilityLimit: 0.22 },
-  caffeine:      { presetKey: 'caffeine',      name: 'Caffeine',      ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 194,  soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.8511,  hydration: 0.65, membraneAffinity: 0.15, solubilityLimit: 0.60 },
-  carbamazepine: { presetKey: 'carbamazepine', name: 'Carbamazepine', ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 236,  soluteShape: 'disc',   aspectRatio: 2.0, partitionK: 3.50,    hydration: 0.25, membraneAffinity: 0.80, solubilityLimit: 1.00 },
-  lidocaine:     { presetKey: 'lidocaine',     name: 'Lidocaine',     ionType: 'base',       pKa: 7.90, pKa2: 9.00, mwDa: 234,  soluteShape: 'rod',    aspectRatio: 2.0, partitionK: 275.42,  hydration: 0.25, membraneAffinity: 0.75, solubilityLimit: 0.50 },
-  propranolol:   { presetKey: 'propranolol',   name: 'Propranolol',   ionType: 'base',       pKa: 9.45, pKa2: 10.5, mwDa: 259,  soluteShape: 'disc',   aspectRatio: 2.2, partitionK: 3019.95, hydration: 0.25, membraneAffinity: 0.85, solubilityLimit: 0.25 },
-  cetirizine:    { presetKey: 'cetirizine',    name: 'Cetirizine',    ionType: 'zwitterion', pKa: 2.90, pKa2: 8.00, mwDa: 389,  soluteShape: 'disc',   aspectRatio: 2.3, partitionK: 0.0501,  hydration: 0.85, membraneAffinity: 0.10, solubilityLimit: 0.40 },
-  water:         { presetKey: 'water',         name: 'Water',         ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 18,   soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.20,    hydration: 0.90, membraneAffinity: 0.05, solubilityLimit: 3.00 },
-  ion:           { presetKey: 'ion',           name: 'Ion Na⁺/Cl⁻',   ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 30,   soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.01,    hydration: 0.95, membraneAffinity: 0.01, solubilityLimit: 4.00 },
-  small_organic: { presetKey: 'small_organic', name: 'Small Organic', ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 100,  soluteShape: 'rod',    aspectRatio: 1.8, partitionK: 1.00,    hydration: 0.40, membraneAffinity: 0.40, solubilityLimit: 1.50 },
-  macrocycle:    { presetKey: 'macrocycle',    name: 'Macrocycle',    ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 1000, soluteShape: 'disc',   aspectRatio: 3.0, partitionK: 15.85,   hydration: 0.30, membraneAffinity: 0.70, solubilityLimit: 0.50 },
-  biopolymer:    { presetKey: 'biopolymer',    name: 'Biopolymer',    ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 3000, soluteShape: 'rod',    aspectRatio: 4.0, partitionK: 0.10,    hydration: 0.80, membraneAffinity: 0.10, solubilityLimit: 0.20 }
+  ibuprofen:     { presetKey: 'ibuprofen',     name: 'Ibuprofen',     ionType: 'acid',       pKa: 4.45, pKa2: 9.00, mwDa: 206,  soluteShape: 'disc',   aspectRatio: 2.4, partitionK: 3162.28, hydration: 0.20, solubilityLimit: 0.22 },
+  caffeine:      { presetKey: 'caffeine',      name: 'Caffeine',      ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 194,  soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.8511,  hydration: 0.65, solubilityLimit: 110.0 },
+  carbamazepine: { presetKey: 'carbamazepine', name: 'Carbamazepine', ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 236,  soluteShape: 'disc',   aspectRatio: 2.0, partitionK: 3.50,    hydration: 0.25, solubilityLimit: 1.00 },
+  lidocaine:     { presetKey: 'lidocaine',     name: 'Lidocaine',     ionType: 'base',       pKa: 7.90, pKa2: 9.00, mwDa: 234,  soluteShape: 'rod',    aspectRatio: 2.0, partitionK: 275.42,  hydration: 0.25, solubilityLimit: 14.0 },
+  propranolol:   { presetKey: 'propranolol',   name: 'Propranolol',   ionType: 'base',       pKa: 9.45, pKa2: 10.5, mwDa: 259,  soluteShape: 'disc',   aspectRatio: 2.2, partitionK: 3019.95, hydration: 0.25, solubilityLimit: 0.25 },
+  cetirizine:    { presetKey: 'cetirizine',    name: 'Cetirizine',    ionType: 'zwitterion', pKa: 2.90, pKa2: 8.00, mwDa: 389,  soluteShape: 'disc',   aspectRatio: 2.3, partitionK: 0.0501,  hydration: 0.85, solubilityLimit: 0.40 },
+  water:         { presetKey: 'water',         name: 'Water',         ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 18,   soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.20,    hydration: 0.90, solubilityLimit: 3.00 },
+  ion:           { presetKey: 'ion',           name: 'Ion Na⁺/Cl⁻',   ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 30,   soluteShape: 'sphere', aspectRatio: 1.0, partitionK: 0.01,    hydration: 0.95, solubilityLimit: 4.00 },
+  small_organic: { presetKey: 'small_organic', name: 'Small Organic', ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 100,  soluteShape: 'rod',    aspectRatio: 1.8, partitionK: 1.00,    hydration: 0.40, solubilityLimit: 1.50 },
+  macrocycle:    { presetKey: 'macrocycle',    name: 'Macrocycle',    ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 1000, soluteShape: 'disc',   aspectRatio: 3.0, partitionK: 15.85,   hydration: 0.30, solubilityLimit: 0.50 },
+  biopolymer:    { presetKey: 'biopolymer',    name: 'Biopolymer',    ionType: 'neutral',    pKa: 7.00, pKa2: 9.00, mwDa: 3000, soluteShape: 'rod',    aspectRatio: 4.0, partitionK: 0.10,    hydration: 0.80, solubilityLimit: 0.20 }
 };
 
 export const LIPID_PRESETS = {

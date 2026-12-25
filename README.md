@@ -94,8 +94,14 @@ Assumes ideal dilute solutions ($C_{\text{sat}} \to \infty$) where all solute ex
 When total local concentration exceeds aqueous solubility limit ($C_{\text{free}} > C_{\text{sat}}$), supersaturation occurs ($\Delta C = C_{\text{free}} - C_{\text{sat}} > 0$). Excess solute nucleates and precipitates into solid crystalline fraction $C_{\text{precip}}$:
 
 ```math
-\frac{\partial C_{\text{precip}}}{\partial t} = k_{\text{cryst}} \cdot \max\left(0, \frac{C_{\text{free}} - C_{\text{sat}}}{C_{\text{sat}}}\right) - k_{\text{dissol}} \cdot C_{\text{precip}}
+\frac{\partial C_{\text{precip}}}{\partial t} = \begin{cases}
+k_{\text{cryst}}\,\dfrac{C_{\text{free}}}{S(\text{pH})}\,(C_{\text{free}} - S(\text{pH})) & C_{\text{free}} > S(\text{pH}) \\[6pt]
+0 & C_{\text{free}} = S(\text{pH}) \text{ or } (C_{\text{free}} < S(\text{pH}),\, C_{\text{precip}} = 0) \\[6pt]
+-k_{\text{dissol}}\,(S(\text{pH}) - C_{\text{free}}) & C_{\text{free}} < S(\text{pH}),\, C_{\text{precip}} > 0
+\end{cases}
 ```
+
+*(Implemented in `js/physics.js` via exact local exponential relaxation capped by available solid $C_{\text{precip}}$, so solid crystals stay stable at saturation $C_{\text{free}} = S(\text{pH})$ and units balance in $\text{mM}\cdot\text{ms}^{-1}$.)*
 
 - **Free Monomer Activity:** Only dissolved $`C_{\text{free}} \le C_{\text{sat}}`$ drives scaled concentration $u$ and partitions into the lipid bilayer.
 - **Saturation Flux Plateau:** Flux plateaus at high concentration rather than increasing indefinitely.
@@ -134,15 +140,16 @@ where $E_a / R \approx 2180\text{ K}$, scaling $D_{\text{water}}$ from $2.30 \ti
 
 ---
 
-### 7. Hydrophobic Membrane Core Diffusion & Effective Permeability
-Diffusion within hydrocarbon acyl chains $D_{\text{mem}}$ incorporates steric free-volume hindrance ($\gamma_{\text{mem}} \approx 1.6 \times 10^{-4}$), membrane affinity, fluidity $\eta$, lipid order parameter $S$, and solute shape:
+### 7. Hydrophobic Membrane Core Diffusion & Intrinsic Bilayer Permeability
+Diffusion within hydrocarbon acyl chains $D_{\text{mem}}$ incorporates steric free-volume hindrance ($\gamma_{\text{mem}} = 2.16 \times 10^{-4}$, strictly decoupled from $K_0$), fluidity $\eta$, lipid order parameter $S$, and solute shape:
 
 ```math
-D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot (0.5 + \text{Affinity}) \cdot \eta \cdot (1 - 0.82 \, S) \cdot \left(\frac{0.17}{r_h}\right)^{0.6} \cdot \frac{1}{\sqrt{f_{\text{shape}}}}
+D_{\text{mem}} = D_{\text{water}}(T) \cdot \gamma_{\text{mem}} \cdot \eta \cdot (1 - 0.82 \, S) \cdot \left(\frac{0.17}{r_h}\right)^{0.6} \cdot \frac{1}{\sqrt{f_{\text{shape}}}}
 ```
 
-- **Effective Permeability ($P_{\text{eff}}$):**
+- **Intrinsic Bilayer Permeability ($P_{\text{eff}} = P_m$, no UWL):**
   $$P_{\text{eff}} = \frac{K \cdot D_{\text{mem}}}{d \cdot (1 + r_{\text{cake}} \cdot C_{\text{precip}})} \quad [\text{cm/s}]$$
+  where $d$ is the **overall bilayer thickness** (e.g., $d \approx 3.9\text{ nm}$ for fluid POPC vs. hydrophobic core $2D_C \approx 2.9\text{ nm}$, Kučerka et al. 2011).
 - **Theoretical Physical Lag Time ($\tau_{\text{lag}}$, constant donor / zero-sink receiver / initially solute-free homogeneous membrane):**
   $$\tau_{\text{lag}} = \frac{d^2}{6 D_{\text{mem}}} \cdot (1 + r_{\text{cake}} \cdot C_{\text{precip}})$$
 
@@ -157,10 +164,10 @@ To keep scientific boundaries transparent for both instructors and researchers, 
 | **Overton $P$, Crank $\tau_{\text{lag}}$, Closed-Box Sturm–Liouville** | **Exact analytical solutions** | Directly compared against numerical solver in `scripts/benchmark-analytical.js` and the UI `Analytical Ref` overlay. |
 | **Perrin ellipsoid friction & Arrhenius $D_{\text{water}}(T)$** | **Classical physical relations** | Standard hydrodynamic shape factors (`Perrin1936`) and thermal activation scaling. |
 | **Crystallization kinetics ($k_{\text{cryst}}$ in $\text{ms}^{-1}$) & cake fouling ($r_{\text{cake}}$)** | **Phenomenological / didactic** | Damköhler-scaled ($\text{Da} \sim 1$) so precipitation and surface fouling evolve visibly alongside nanoscale bilayer permeation. |
-| **Cross-solute coupling ($\chi_{AB}$), $\gamma_{\text{mem}} = 1.6 \times 10^{-4}$, `poreCutoff`** | **Phenomenological / didactic** | Saturated Flory–Huggins-inspired coupling and empirical free-volume / steric-pore scaling for conceptual exploration. |
+| **Cross-solute coupling ($\chi_{AB}$), $\gamma_{\text{mem}} = 2.16 \times 10^{-4}$, `poreCutoff`** | **Phenomenological / didactic** | Saturated Flory–Huggins-inspired coupling and empirical free-volume / steric-pore scaling for conceptual exploration. |
 
 **Calibration Rationale & Parameter Sensitivity (Tip 8):**
-- $`\gamma_{\text{mem}} = 1.6 \times 10^{-4}`$ calibrates fluid POPC intra-membrane diffusivity for Ibuprofen ($`r_h = 0.43\,\text{nm}`$, $37^\circ\text{C}$) to $`D_{\text{mem}} \approx 3.84 \times 10^{-10}\,\text{cm}^2/\text{s}`$, yielding realistic bilayer metrics ($`P_{\text{eff}} \approx 3.0 \times 10^{-3}\,\text{cm/s}`$, $`\tau_{\text{lag}} \approx 66\,\mu\text{s}`$).
+- $`\gamma_{\text{mem}} = 2.16 \times 10^{-4}`$ (decoupled from $K_0$) calibrates fluid POPC intra-membrane diffusivity for Ibuprofen ($`r_h = 0.43\,\text{nm}`$, $37^\circ\text{C}$) to $`D_{\text{mem}} \approx 3.84 \times 10^{-10}\,\text{cm}^2/\text{s}`$, yielding $`P_{\text{eff}}(7.4) = 3.49 \times 10^{-3}\,\text{cm/s}`$ and $`\tau_{\text{lag}} \approx 66\,\mu\text{s}`$ (Caffeine: $`D_{\text{mem}} = 3.63 \times 10^{-10}\,\text{cm}^2/\text{s}`$, $`\tau_{\text{lag}} \approx 70\,\mu\text{s}`$, $`P_{\text{eff}} = 7.93 \times 10^{-4}\,\text{cm/s}`$).
 - The order-parameter term $(1 - 0.82 S)$ ensures non-negative mobility up to the slider ceiling ($S = 0.95$) while producing a realistic ~12–14× permeability drop / lag-time increase between fluid POPC ($S = 0.60$) and gel DPPC ($S = 0.90$).
 - Cross-solute coupling weights ($`0.45\,\chi_{AB}`$ diffusivity modulation and $`0.08\,\chi_{AB}`$ saturated drift) are bounded so diffusivities stay strictly positive and total mass remains conserved across the full slider span ($`\chi_{AB} \in [-1, +1]`$).
 - `poreCutoff` models smooth steric hindrance inside an aqueous transmembrane pore ($`K_{\text{pore}} = 1`$), permitting small hydrophilic solutes to bypass the hydrophobic core while excluding large macromolecules ($`r_h > 1.8\,\text{nm}`$).
@@ -192,7 +199,8 @@ To prevent misapplication outside its intended educational domain, users and ins
 2. **Homogeneous 3-Layer Slab Approximation:** The lipid bilayer is represented as a homogeneous hydrophobic slab between two aqueous reservoirs rather than continuous atomistic free-energy $\Delta G(z)$ and position-dependent diffusivity $D(z)$ profiles from molecular dynamics.
 3. **Damköhler-Scaled Crystallization Clock:** Crystallization rates ($k_{\text{cryst}}$ in $\text{ms}^{-1}$) are scaled to match the nanoscale bilayer transport timescale ($\text{Da} \sim 1$) so precipitation and cake resistance can be observed in real time alongside permeation; bulk pharmaceutical nucleation typically occurs over seconds to minutes.
 4. **Scope of the 1D `Analytical Ref` Overlay:** The exact 1D Crank–Overton closed-box overlay is valid strictly for homogeneous bilayers (without a 2D aqueous pore) in *Infinite Dilution* mode at $\chi_{AB} = 0$, and is automatically hidden when a transmembrane pore is active.
-5. **Didactic Calibration Only:** Default preset parameters (`gammaMem`, `poreCutoff`, and solute presets) are calibrated for transparent physical-chemistry instruction and must not be used as clinical pharmacokinetic or dosing predictors in place of validated QSAR/PBPK/MD workflows.
+5. **Didactic Calibration Only:** Default preset parameters (`gammaMem`, `poreCutoff`, and Lab 3 Carbamazepine's scaled $K_0 = 3.50$ vs. experimental $\log P \approx 2.45$) are calibrated for transparent physical-chemistry instruction and must not be used as clinical pharmacokinetic or dosing predictors in place of validated QSAR/PBPK/MD workflows.
+6. **No Unstirred Water Layer (UWL) — Intrinsic Bilayer Permeability:** The solver omits aqueous boundary-layer diffusion resistance; reported $P_{\text{eff}}$ is the **intrinsic bilayer permeability** ($P_m$), which can reach $\sim 3\text{ cm/s}$ for neutral low-pH ibuprofen, whereas experimental apparent permeability ($P_{\text{app}}$) is capped near $\sim 10^{-3}\text{ cm/s}$ by the UWL.
 
 ---
 
@@ -252,7 +260,7 @@ The simulator is designed for immediate classroom adoption (60–90 minute lectu
 │   ├── STUDENT_LAB_WORKSHEET.md    # Guided student inquiry worksheet (BCS case studies)
 │   └── INSTRUCTOR_TEACHING_GUIDE.md# Solution key, pedagogy guide & grading rubric
 ├── tests/
-│   └── physics.test.js             # Automated Node.js test suite (node:test, 23/23 suites passing)
+│   └── physics.test.js             # Automated Node.js test suite (node:test, 25/25 suites passing)
 ├── package.json                    # Node.js metadata, npm test & syntax check scripts
 ├── CITATION.cff                    # Citation metadata for academic tracking
 ├── .zenodo.json                    # Zenodo archival metadata (authors, ORCIDs, license, grants)
@@ -346,7 +354,7 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 - **Maintainers & Governance:** Lead maintainer **Karel Berka** (`karel.berka@upol.cz`, `chemdatalab` organization) together with co-maintainers **Kateřina Storchmannová**, **Yevgen Yurenko**, **Václav Bazgier**, and **Jindřich Lněnička** (Department of Physical Chemistry, Faculty of Science, Palacký University Olomouc). Bug reports, scientific feedback, and feature requests are tracked via [GitHub Issues](https://github.com/chemdatalab/2D-permeability-simulator/issues); pull requests require passing automated CI checks and transparent AI disclosure where applicable (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 - **Tested Environments:**
   - *Browsers:* Verified in modern desktop Chromium/Chrome, Edge, and Firefox (`≥ 1280×720` viewport, Light & Dark themes, EN & CZ localization, offline-safe fallback fonts).
-  - *Automated Verification:* GitHub Actions CI runs syntax checks, all 23 physics unit tests, and the 5-part analytical verification benchmark across **Ubuntu Linux and Windows** on **Node.js 22 & 24**.
+  - *Automated Verification:* GitHub Actions CI runs syntax checks, all 25 physics unit tests, and the 5-part analytical verification benchmark across **Ubuntu Linux and Windows** on **Node.js 22 & 24**.
 - **Versioning, Archival & Deprecation Policy:** Major and minor releases are archived via tagged GitHub Releases and permanent Zenodo DOI snapshots (Concept DOI: [10.5281/zenodo.25428857](https://doi.org/10.5281/zenodo.25428857); `v1.5.0`: [10.5281/zenodo.25428859](https://doi.org/10.5281/zenodo.25428859)). If active feature development concludes, the repository will be explicitly marked as *Archived (read-only)* while remaining runnable indefinitely in any browser or offline checkout with zero external backend services.
 
 ---

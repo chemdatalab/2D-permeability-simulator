@@ -361,17 +361,17 @@
                 <tr data-metric-key="dwat">
                   <td><span data-i18n="m_dwat">Water Diff. (D_wat)</span><span class="focus-badge" data-i18n="badge_watch_metric">★ Watch</span></td>
                   <td id="m-dwat-A">1.15e-5 cm²/s</td>
-                  <td id="m-dwat-B">9.55e-6 cm²/s</td>
+                  <td id="m-dwat-B">1.05e-5 cm²/s</td>
                 </tr>
                 <tr data-metric-key="dmem">
                   <td><span data-i18n="m_dmem">Membrane Diff. (D_mem)</span><span class="focus-badge" data-i18n="badge_watch_metric">★ Watch</span></td>
                   <td id="m-dmem-A">3.84e-10 cm²/s</td>
-                  <td id="m-dmem-B">1.60e-10 cm²/s</td>
+                  <td id="m-dmem-B">3.63e-10 cm²/s</td>
                 </tr>
                 <tr data-metric-key="peff">
-                  <td><span data-i18n="m_peff">Effective Perm. (P_eff)</span><span class="focus-badge" data-i18n="badge_watch_metric">★ Watch</span></td>
+                  <td><span data-i18n="m_peff">Intrinsic Perm. (P_eff)</span><span class="focus-badge" data-i18n="badge_watch_metric">★ Watch</span></td>
                   <td id="m-P-A" class="val-blue">3.49e-3 cm/s</td>
-                  <td id="m-P-B" class="val-red">3.49e-4 cm/s</td>
+                  <td id="m-P-B" class="val-red">7.93e-4 cm/s</td>
                 </tr>
                 <tr data-metric-key="logk">
                   <td><span data-i18n="m_logk">Intrinsic (log₁₀ K₀ / log P)</span><span class="focus-badge" data-i18n="badge_watch_metric">★ Watch</span></td>
@@ -401,7 +401,7 @@
                 <tr class="cryst-only" data-metric-key="csat">
                   <td><span data-i18n="m_csat">Eff. Solubility C_sat(pH_D)</span><span class="focus-badge" data-i18n="badge_watch_metric">★ Watch</span></td>
                   <td id="m-sat-A">22.0 mM</td>
-                  <td id="m-sat-B">0.60 mM</td>
+                  <td id="m-sat-B">110 mM</td>
                 </tr>
                 <tr class="cryst-only" data-metric-key="precip">
                   <td><span data-i18n="m_precip">Precipitated Fraction</span><span class="focus-badge" data-i18n="badge_watch_metric">★ Watch</span></td>
@@ -535,7 +535,7 @@
                   </span>
                   <span id="val-soluteA-sat" class="val-badge">0.22 mM</span>
                 </div>
-                <input type="range" id="slider-soluteA-sat" min="0.05" max="4.00" step="0.01" value="0.22" />
+                <input type="range" id="slider-soluteA-sat" min="-1.30" max="2.10" step="0.02" value="-0.66" />
               </div>
 
               <div class="control-item cryst-only classroom-plus">
@@ -611,17 +611,6 @@
                 </div>
                 <input type="range" id="slider-soluteA-hydration" min="0.00" max="1.00" step="0.05" value="0.20" />
               </div>
-
-              <div class="control-item expert-only">
-                <div class="control-label-row">
-                  <span class="label-with-info">
-                    <label for="slider-soluteA-affinity" data-i18n="lbl_affinity">Membrane Affinity</label>
-                    <button type="button" class="info-btn" data-help="affinity" aria-label="Explain membrane affinity">i</button>
-                  </span>
-                  <span id="val-soluteA-affinity" class="val-badge">0.85</span>
-                </div>
-                <input type="range" id="slider-soluteA-affinity" min="0.00" max="1.00" step="0.05" value="0.85" />
-              </div>
             </div>
 
             <!-- SOLUTE B PANEL -->
@@ -687,9 +676,9 @@
                     <label for="slider-soluteB-sat" data-i18n="lbl_sat_B">Intrinsic Solubility (S₀,B)</label>
                     <button type="button" class="info-btn" data-help="sat" aria-label="Explain solubility limit">i</button>
                   </span>
-                  <span id="val-soluteB-sat" class="val-badge">0.60 mM</span>
+                  <span id="val-soluteB-sat" class="val-badge">110 mM</span>
                 </div>
-                <input type="range" id="slider-soluteB-sat" min="0.05" max="4.00" step="0.01" value="0.60" />
+                <input type="range" id="slider-soluteB-sat" min="-1.30" max="2.10" step="0.02" value="2.04" />
               </div>
 
               <div class="control-item cryst-only classroom-plus">
@@ -764,17 +753,6 @@
                   <span id="val-soluteB-hydration" class="val-badge">0.65</span>
                 </div>
                 <input type="range" id="slider-soluteB-hydration" min="0.00" max="1.00" step="0.05" value="0.65" />
-              </div>
-
-              <div class="control-item expert-only">
-                <div class="control-label-row">
-                  <span class="label-with-info">
-                    <label for="slider-soluteB-affinity" data-i18n="lbl_affinity">Membrane Affinity</label>
-                    <button type="button" class="info-btn" data-help="affinity" aria-label="Explain membrane affinity">i</button>
-                  </span>
-                  <span id="val-soluteB-affinity" class="val-badge">0.15</span>
-                </div>
-                <input type="range" id="slider-soluteB-affinity" min="0.00" max="1.00" step="0.05" value="0.15" />
               </div>
             </div>
 
@@ -1176,6 +1154,16 @@
               <a href="https://doi.org/10.1002/9781118286067" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1002/9781118286067</a>
               <p class="citation-annotation">Experimental reference for pH-dependent lipophilicity log D(pH), intrinsic solubility S₀, zwitterions, and PAMPA/BLM permeability.</p>
             </li>
+            <li class="citation-item">
+              <strong>Kučerka, N., Nieh, M.-P., &amp; Katsaras, J. (2011).</strong> <i>Fluid phase lipid areas and bilayer thicknesses of commonly used phosphatidylcholines as a function of temperature.</i> Biochimica et Biophysica Acta (BBA) - Biomembranes, 1808(11), 2761–2771.
+              <a href="https://doi.org/10.1016/j.bbamem.2011.07.022" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1016/j.bbamem.2011.07.022</a>
+              <p class="citation-annotation">SAXS/SANS structural reference distinguishing POPC overall bilayer thickness (~3.9 nm) from hydrophobic hydrocarbon core thickness (~2.9 nm).</p>
+            </li>
+            <li class="citation-item">
+              <strong>Pagliara, A., Testa, B., Carrupt, P.-A., Jolliet, P., Morin, C., Morin, D., Urien, S., Tillement, J.-P., &amp; Rihoux, J.-P. (1998).</strong> <i>Molecular properties and pharmacokinetic behavior of cetirizine, a zwitterionic H₁-receptor antagonist.</i> Journal of Medicinal Chemistry, 41(6), 853–863.
+              <a href="https://doi.org/10.1021/jm9704311" target="_blank" rel="noopener noreferrer" class="doi-link">DOI: 10.1021/jm9704311</a>
+              <p class="citation-annotation">Reference for cetirizine zwitterionic ionization constants (pKₐ₁ ≈ 2.9, pKₐ₂ ≈ 8.0), intramolecular folding, and low passive membrane permeation.</p>
+            </li>
           </ol>
         </div>
       </details>
@@ -1208,6 +1196,10 @@
             <li>
               <strong data-i18n="limits_item4_head">Educational Calibration Only:</strong>
               <span data-i18n="limits_item4_body">Default preset constants (γ_mem, poreCutoff, χ_AB) are didactically calibrated and do not replace clinical QSAR/PBPK/MD dosing predictors. The 1D Analytical Ref overlay applies strictly to homogeneous bilayers in Infinite Dilution at χ_AB = 0.</span>
+            </li>
+            <li>
+              <strong data-i18n="limits_item5_head">No Unstirred Water Layer (UWL) — Intrinsic Permeability:</strong>
+              <span data-i18n="limits_item5_body">Omits aqueous boundary-layer diffusion resistance; reported P_eff is the intrinsic bilayer permeability P_m rather than an experimentally measured apparent permeability P_app (which is UWL-capped near ~10⁻³ cm/s for highly lipophilic drugs).</span>
             </li>
           </ul>
         </div>

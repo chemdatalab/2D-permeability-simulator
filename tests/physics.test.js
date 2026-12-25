@@ -357,7 +357,8 @@ test('15. Closed-box PDE agrees with exact Crank/Carslaw-Jaeger analytical solut
       const errB = Math.abs(fh.concB - anaB.conc) / anaB.conc * 100;
       assert.ok(errB < 1.0, `At t=${tUs}us, Solute B num=${fh.concB} vs ana=${anaB.conc} (${errB.toFixed(2)}%)`);
     }
-    assert.ok(fh.concA > fh.concB * 2.5, `Lipophilic Ibuprofen (${fh.concA}) must permeate much faster than Caffeine (${fh.concB}) at pH 7.4`);
+    const minRatio = tUs <= 200 ? 3.0 : 1.4;
+    assert.ok(fh.concA > fh.concB * minRatio, `Lipophilic Ibuprofen (${fh.concA}) must permeate faster than Caffeine (${fh.concB}) at t=${tUs}us (ratio >= ${minRatio}x)`);
   }
 });
 
@@ -540,11 +541,11 @@ test('19. Extreme slider bounds stability, mass conservation, and sub-microsecon
     s.params.hasChannel = false;
     Object.assign(s.params.soluteA, {
       initialConc: 5.0, cSat: 0.10, crystRate: 10.0, foulingFactor: 5.0,
-      partitionK: 0.01, radiusNm: 2.50, shape: 'rod', aspectRatio: 5.0, hydration: 1.0, affinity: 0.0
+      partitionK: 0.01, radiusNm: 2.50, shape: 'rod', aspectRatio: 5.0, hydration: 1.0
     });
     Object.assign(s.params.soluteB, {
       initialConc: 5.0, cSat: 0.10, crystRate: 10.0, foulingFactor: 5.0,
-      partitionK: 0.01, radiusNm: 2.50, shape: 'disc', aspectRatio: 5.0, hydration: 1.0, affinity: 0.0
+      partitionK: 0.01, radiusNm: 2.50, shape: 'disc', aspectRatio: 5.0, hydration: 1.0
     });
   });
 
@@ -558,10 +559,10 @@ test('19. Extreme slider bounds stability, mass conservation, and sub-microsecon
     s.params.interactAB = -1.0;
     s.params.hasChannel = false;
     Object.assign(s.params.soluteA, {
-      initialConc: 5.0, partitionK: 5.0, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0, affinity: 1.0
+      initialConc: 5.0, partitionK: 5.0, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0
     });
     Object.assign(s.params.soluteB, {
-      initialConc: 5.0, partitionK: 5.0, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0, affinity: 1.0
+      initialConc: 5.0, partitionK: 5.0, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0
     });
   });
 
@@ -576,11 +577,11 @@ test('19. Extreme slider bounds stability, mass conservation, and sub-microsecon
     s.params.hasChannel = true;
     Object.assign(s.params.soluteA, {
       initialConc: 5.0, cSat: 0.10, crystRate: 10.0, foulingFactor: 5.0,
-      partitionK: 5.0, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0, affinity: 1.0
+      partitionK: 5.0, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0
     });
     Object.assign(s.params.soluteB, {
       initialConc: 5.0, cSat: 0.10, crystRate: 10.0, foulingFactor: 5.0,
-      partitionK: 0.01, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0, affinity: 0.5
+      partitionK: 0.01, radiusNm: 0.15, shape: 'sphere', aspectRatio: 1.0, hydration: 0.0
     });
   });
   assert.ok(poreMetrics.soluteA.lagTimePhys.endsWith('ns'), `Expected ns lag time in thin hot pore, got ${poreMetrics.soluteA.lagTimePhys}`);
@@ -786,5 +787,45 @@ test('24. Every scenario defines valid focusMetrics, plain-language basicExplain
     assert.ok(sc.watchTrendKey && TRANSLATIONS.en[sc.watchTrendKey] && TRANSLATIONS.cz[sc.watchTrendKey],
       `Scenario ${id} missing EN/CZ watchTrendKey: ${sc.watchTrendKey}`);
   }
+});
+
+test('25. K and D_mem are strictly decoupled, Caffeine (S0 = 110 mM) does not precipitate at 1 mM, and saturated crystals stay stable', () => {
+  // (a) Changing partitionK across 5 orders of magnitude leaves D_mem and tau_lag strictly invariant
+  const sim = new PhysicsEngine(160, 10);
+  sim.params.soluteA.ionType = 'neutral';
+  sim.params.soluteA.partitionK = 0.05;
+  sim.rebuildDiffusionMap();
+  const mLow = sim.getCalculatedMetrics().soluteA;
+  sim.params.soluteA.partitionK = 5000;
+  sim.rebuildDiffusionMap();
+  const mHigh = sim.getCalculatedMetrics().soluteA;
+  assert.equal(mHigh.dMemCm2s, mLow.dMemCm2s, 'D_mem must be independent of partitionK');
+  assert.equal(mHigh.lagTimeSec, mLow.lagTimeSec, 'Crank tau_lag must be independent of partitionK');
+
+  // (b) Default Ibuprofen vs Caffeine: D_mem values are within 10% (hydration/size only, no Affinity bias) and Caffeine never precipitates at 1 mM
+  const def = new PhysicsEngine(160, 10);
+  def.advanceTo(5e-4);
+  const dm = def.getCalculatedMetrics();
+  const dA = parseFloat(dm.soluteA.dMemCm2s);
+  const dB = parseFloat(dm.soluteB.dMemCm2s);
+  assert.ok(dA / dB < 1.10 && dB / dA < 1.10,
+    `Caffeine D_mem (${dm.soluteB.dMemCm2s}) and Ibuprofen D_mem (${dm.soluteA.dMemCm2s}) should be within 10% without Affinity scaling`);
+  assert.equal(dm.soluteB.precipPct, '0.0', 'Caffeine (S0=110 mM) must not precipitate at 1.0 mM');
+  assert.equal(dm.soluteB.solubilityLimit, '110', 'Caffeine S_sat must display as 110 mM');
+
+  // (c) Solid crystals in exact equilibrium with a saturated solution (C_free === S) must not dissolve
+  const eq = new PhysicsEngine(40, 6);
+  eq.params.regime = 'crystallization';
+  eq.params.ionizationEnabled = false;
+  eq.params.soluteA.partitionK = 1.0; // So satMem = S0 * K0 = 1.0 matches aqueous saturation across all regions
+  eq.params.soluteA.solubilityLimit = 1.0;
+  eq.params.soluteA.dissolRate = 10.0;
+  eq.params.soluteA.foulingFactor = 0.0;
+  eq.C_A.fill(1.0);
+  eq.C_precip_A.fill(1.0);
+  const precipBefore = totalMass(eq.C_precip_A);
+  eq.applyCrystallizationKinetics(1e-4);
+  const precipAfter = totalMass(eq.C_precip_A);
+  assert.equal(precipAfter, precipBefore, 'Solid precipitate must remain stable when C_free === S(pH)');
 });
 

@@ -420,11 +420,12 @@ export class ControlsManager {
         this.render.updateLegend();
       }, (v) => `${parseFloat(v).toFixed(1)} mM`);
 
+      const fmtConcS0 = (v) => (v >= 100 ? v.toFixed(0) : (v >= 10 ? v.toFixed(1) : v.toFixed(2)));
       this.bindSlider(`slider-${pfx}-sat`, `val-${pfx}-sat`, (v) => {
-        spec().solubilityLimit = parseFloat(v);
+        spec().solubilityLimit = Math.max(0.05, Math.min(126, Math.pow(10, parseFloat(v))));
         this.syncSlidersFromPhysics();
         this.render.updateLegend();
-      }, (v) => `${parseFloat(v).toFixed(2)} mM`);
+      }, (v) => `${fmtConcS0(Math.pow(10, parseFloat(v)))} mM`);
 
       this.bindSlider(`slider-${pfx}-crystrate`, `val-${pfx}-crystrate`, (v) => {
         spec().crystRate = parseFloat(v);
@@ -539,11 +540,6 @@ export class ControlsManager {
         s.radiusNm = this.physics.computeHydrodynamicRadius(s);
         this.physics.rebuildDiffusionMap();
         this.syncSlidersFromPhysics();
-      });
-
-      this.bindSlider(`slider-${pfx}-affinity`, `val-${pfx}-affinity`, (v) => {
-        spec().membraneAffinity = parseFloat(v);
-        this.physics.rebuildDiffusionMap();
       });
     };
 
@@ -1019,10 +1015,12 @@ export class ControlsManager {
 
       setVal(`slider-${pfx}-conc`, `val-${pfx}-conc`, s.initialConc, `${s.initialConc.toFixed(1)} mM`);
       const s0Val = s.solubilityLimit !== undefined ? s.solubilityLimit : 1.0;
+      const fmtS0 = (v) => (v >= 100 ? v.toFixed(0) : (v >= 10 ? v.toFixed(1) : v.toFixed(2)));
+      const logS0 = Math.max(-1.30, Math.min(2.10, Math.log10(Math.max(0.05, s0Val))));
       const satBadgeTxt = (ion.enabled && ion.ionType !== 'neutral' && ion.satDonor > s0Val * 1.05)
-        ? `S₀=${s0Val.toFixed(2)} → ${ion.satDonor >= 10 ? ion.satDonor.toFixed(1) : ion.satDonor.toFixed(2)} mM`
-        : `${s0Val.toFixed(2)} mM`;
-      setVal(`slider-${pfx}-sat`, `val-${pfx}-sat`, s0Val, satBadgeTxt);
+        ? `S₀=${fmtS0(s0Val)} → ${fmtS0(ion.satDonor)} mM`
+        : `${fmtS0(s0Val)} mM`;
+      setVal(`slider-${pfx}-sat`, `val-${pfx}-sat`, logS0.toFixed(2), satBadgeTxt);
       setVal(`slider-${pfx}-crystrate`, `val-${pfx}-crystrate`, s.crystRate !== undefined ? s.crystRate : 2.5, `${(s.crystRate !== undefined ? s.crystRate : 2.5).toFixed(1)} ms⁻¹`);
       setVal(`slider-${pfx}-fouling`, `val-${pfx}-fouling`, s.foulingFactor !== undefined ? s.foulingFactor : 0.6, (s.foulingFactor !== undefined ? s.foulingFactor : 0.6).toFixed(2));
 
@@ -1033,7 +1031,6 @@ export class ControlsManager {
       setVal(`slider-${pfx}-radius`, `val-${pfx}-radius`, rh, `${rh.toFixed(2)} nm`);
       setVal(`slider-${pfx}-aspect`, `val-${pfx}-aspect`, s.aspectRatio || 1.0, `${this.formatShapeLabel(s.soluteShape)} (p=${(s.aspectRatio || 1.0).toFixed(1)})`);
       setVal(`slider-${pfx}-hydration`, `val-${pfx}-hydration`, s.hydration || 0, (s.hydration || 0).toFixed(2));
-      setVal(`slider-${pfx}-affinity`, `val-${pfx}-affinity`, s.membraneAffinity || 0.5, (s.membraneAffinity || 0.5).toFixed(2));
 
       const selShape = document.getElementById(`select-${pfx}-shape`);
       if (selShape) selShape.value = s.soluteShape || 'sphere';

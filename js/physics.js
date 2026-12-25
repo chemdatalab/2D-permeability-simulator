@@ -295,9 +295,8 @@ export class PhysicsEngine {
 
     const dWaterCm2s = baseD * radRatio * tempFactor * hydrationPenalty * 1e-5;
 
-    const memAffinity = soluteSpec.membraneAffinity !== undefined ? soluteSpec.membraneAffinity : 0.5;
     const orderFactor = Math.max(0.02, 1.0 - 0.82 * order);
-    const gammaMem = 0.00016 * (0.5 + memAffinity);
+    const gammaMem = 0.000216; // Calibrated hydrophobic free-volume hindrance (decoupled from K_0)
 
     const dMemCm2s = dWaterCm2s * gammaMem * fluidity * orderFactor * Math.pow(radRatio, 0.6) / Math.sqrt(fShape);
     return { rh, fShape, dWaterCm2s, dMemCm2s };
@@ -1255,7 +1254,7 @@ export class PhysicsEngine {
         dLocal = dWaterEff * this.getPoreCutoff(rh);
       } else if (isMembrane) {
         const orderFactor = Math.max(0.03, 1.0 - 0.82 * order);
-        dLocal = dWaterEff * 0.05 * fluidity * orderFactor * (0.5 + (spec.membraneAffinity || 0.5));
+        dLocal = dWaterEff * 0.0675 * fluidity * orderFactor;
       }
 
       const stepSize = Math.sqrt(2.0 * Math.max(0.01, dLocal) * dt) * 1.2;
@@ -1594,8 +1593,8 @@ export class PhysicsEngine {
       logP_str: logP.toFixed(2),
       lagTimeSec,
       lagTimePhys: this.formatLagTime(lagTimeSec),
-      s0: ion.s0.toFixed(2),
-      solubilityLimit: sat >= 10 ? sat.toFixed(1) : sat.toFixed(2),
+      s0: ion.s0 >= 100 ? ion.s0.toFixed(0) : (ion.s0 >= 10 ? ion.s0.toFixed(1) : ion.s0.toFixed(2)),
+      solubilityLimit: sat >= 100 ? sat.toFixed(0) : (sat >= 10 ? sat.toFixed(1) : sat.toFixed(2)),
       effectiveSatDonor: sat,
       effectiveSatRec: ion.satReceiver,
       supersatRatio: supersat.toFixed(2),
