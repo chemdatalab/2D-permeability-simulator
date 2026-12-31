@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this software in your research or teaching, please cite it as below."
 title: "2D-Permeability-Simulator: An Interactive Web-Based Simulator for Teaching Membrane Permeability, Dual-Solute Diffusion, and Crystallization Kinetics"
-version: 1.5.0
-date-released: 2026-12-19
+version: 1.6.0
+date-released: 2026-12-31
 doi: "10.5281/zenodo.25428857"
 identifiers:
   - type: doi

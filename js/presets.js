@@ -10,7 +10,7 @@
  * - Crystallization/dissolution rates (`crystRate`, `dissolRate`) are expressed in ms⁻¹
  *   so Damköhler ratios Da = k_cryst · τ_eq ~ O(1) on the bilayer transport timescale.
  *
- * Literature-Guided Presets & Ionization (v1.5.0):
+ * Literature-Guided Presets & Ionization (v1.6.0):
  * - `partitionK` is the intrinsic neutral/isoelectric lipid-water partition coefficient K_0 = 10^(log P).
  * - `solubilityLimit` is the intrinsic aqueous solubility S_0 [mM] of the uncharged/isoelectric form;
  *   effective pH-dependent solubility follows Henderson–Hasselbalch: S(pH) = min(S_0 / f_0(pH), 100 * S_0).
@@ -47,7 +47,7 @@ export const PH_PRESETS = Object.freeze({
 
 export const DEFAULT_PARAMS = Object.freeze({
   regime: 'crystallization', // 'infinite_dilution' | 'crystallization'
-  ionizationEnabled: true,   // Henderson–Hasselbalch pH / pKa ionization active by default (v1.5.0)
+  ionizationEnabled: true,   // Henderson–Hasselbalch pH / pKa ionization active by default (v1.6.0)
   pHDonor: 7.4,              // Donor compartment aqueous pH (physiological plasma / buffer)
   pHReceiver: 7.4,           // Receiver compartment aqueous pH
   pHLinked: true,            // Keep donor & receiver pH synchronized unless asymmetric gradient selected

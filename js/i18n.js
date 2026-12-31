@@ -243,7 +243,7 @@ export const TRANSLATIONS = {
     // References & Limitations
     refs_title: '📚 Theoretical Foundations & Scientific Literature (References)',
     refs_intro: 'This simulator builds upon foundational biophysical and pharmaceutical models of passive membrane transport:',
-    limits_title: '⚠️ Model Scope, Assumptions & Limitations (v1.5.0)',
+    limits_title: '⚠️ Model Scope, Assumptions & Limitations (v1.6.0)',
     limits_intro: 'While the finite-volume PDE solver is verified to high precision against Overton\'s permeability law, Henderson–Hasselbalch ion trapping, and Crank\'s lag-time solution, users should keep these physical scope boundaries in mind:',
     limits_item1_head: 'pH-Partition Hypothesis (No Electrostatics / Donnan Potential):',
     limits_item1_body: 'Models Henderson–Hasselbalch acid–base ionization (neutral, weak acid, weak base, zwitterion) assuming only neutral/isoelectric species cross the hydrophobic lipid core (K_ion = 0), without transmembrane electrical potential Δψ or Donnan effects.',
@@ -561,7 +561,7 @@ export const TRANSLATIONS = {
     // References & Limitations
     refs_title: '📚 Teoretické základy a vědecká literatura (Reference)',
     refs_intro: 'Simulátor vychází z klasických i moderních biofyzikálních a farmaceutických modelů pasivního transportu přes membrány:',
-    limits_title: '⚠️ Rozsah modelu, předpoklady a omezení (v1.5.0)',
+    limits_title: '⚠️ Rozsah modelu, předpoklady a omezení (v1.6.0)',
     limits_intro: 'Numerický řešič PDE je s vysokou přesností ověřen proti Overtonovu zákonu, Henderson–Hasselbalchovu ion trappingu a Crankovu zpoždění, při interpretaci je však třeba mít na paměti tyto hranice modelu:',
     limits_item1_head: 'Hypotéza pH-partitioning (bez elektrostatiky / Donnanova potenciálu):',
     limits_item1_body: 'Modeluje Henderson–Hasselbalchovu acidobazickou ionizaci (neutrální, slabá kyselina, slabá báze, zwitterion) za předpokladu, že hydrofobním jádrem prochází pouze neionizovaná/izoelektrická forma (K_ion = 0), bez transmembránového elektrického potenciálu Δψ a Donnanových efektů.',

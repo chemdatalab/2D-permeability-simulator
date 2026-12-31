@@ -189,7 +189,7 @@ for (const sp of SPEED_PRESETS) {
 }
 console.log('-------------------------------------------------------------------------------------------');
 
-console.log('\n5. HENDERSON-HASSELBALCH ION TRAPPING VS. EXACT ANALYTICAL SOLUTION (v1.5.0)');
+console.log('\n5. HENDERSON-HASSELBALCH ION TRAPPING VS. EXACT ANALYTICAL SOLUTION (v1.6.0)');
 console.log('-------------------------------------------------------------------------------------------');
 console.log(' Scenario                     | Time (ms) | C_don (mM) | C_rec num | C_rec ana |  Err  | Trap C_R/C_D');
 console.log('-------------------------------------------------------------------------------------------');
