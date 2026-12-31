@@ -355,7 +355,7 @@ This simulator and its mathematical-physical model are grounded in the theoretic
 - **Tested Environments:**
   - *Browsers:* Verified in modern desktop Chromium/Chrome, Edge, and Firefox (`≥ 1280×720` viewport, Light & Dark themes, EN & CZ localization, offline-safe fallback fonts).
   - *Automated Verification:* GitHub Actions CI runs syntax checks, all 25 physics unit tests, and the 5-part analytical verification benchmark across **Ubuntu Linux and Windows** on **Node.js 22 & 24**.
-- **Versioning, Archival & Deprecation Policy:** Major and minor releases are archived via tagged GitHub Releases and permanent Zenodo DOI snapshots (Concept DOI: [10.5281/zenodo.25428857](https://doi.org/10.5281/zenodo.25428857); `v1.5.0`: [10.5281/zenodo.25428859](https://doi.org/10.5281/zenodo.25428859)). If active feature development concludes, the repository will be explicitly marked as *Archived (read-only)* while remaining runnable indefinitely in any browser or offline checkout with zero external backend services.
+- **Versioning, Archival & Deprecation Policy:** Major and minor releases are archived via tagged GitHub Releases and permanent Zenodo DOI snapshots (Concept DOI: [10.5281/zenodo.25428857](https://doi.org/10.5281/zenodo.25428857); `v1.6.0`: [10.5281/zenodo.25836815](https://doi.org/10.5281/zenodo.25836815)). If active feature development concludes, the repository will be explicitly marked as *Archived (read-only)* while remaining runnable indefinitely in any browser or offline checkout with zero external backend services.
 
 ---
 
